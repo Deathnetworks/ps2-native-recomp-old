@@ -249,8 +249,8 @@ Command Menu::choose() {
         page_ = Page::trophies;
         selected_ = 0;
         top_ = 0;
-        capturing_ = false;
-        defaults_armed_ = false;
+        stop_capture();
+        defaults_popup_ = false;
         return c;
     }
     if (c != Command::quit) return c;

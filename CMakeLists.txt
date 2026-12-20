@@ -1005,7 +1005,7 @@ if(PS2_GENERATED)
         target_include_directories(ps2keymaptest PRIVATE runtime/src host)
         target_link_libraries(ps2keymaptest PRIVATE ps2runtime SDL2::SDL2)
         # the quick menu controls page, 3s countdown capture, defaults popup, and K+M vs controller isolation
-        add_executable(ps2quickmenuinputtest EXCLUDE_FROM_ALL tests/quickmenu_input_test.cpp host/quickmenu.cpp host/keymap.cpp)
+        add_executable(ps2quickmenuinputtest EXCLUDE_FROM_ALL tests/quickmenu_input_test.cpp host/quickmenu.cpp host/keymap.cpp host/trophy_toast.cpp)
         target_include_directories(ps2quickmenuinputtest PRIVATE runtime/src host)
         target_link_libraries(ps2quickmenuinputtest PRIVATE ps2runtime SDL2::SDL2)
     endif()
