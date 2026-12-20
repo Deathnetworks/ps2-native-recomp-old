@@ -1185,8 +1185,8 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
 
 void Menu::draw_show_keys(int window_width, int window_height, const Values &values, Picture &out) {
     const ThemePalette &th = palette(values.menu_theme);
-    const int panel_w = std::clamp(window_width - 60, 560, 680);
-    const int panel_h = 410;
+    const int panel_w = std::clamp(window_width - 48, 680, 780);
+    const int panel_h = 430;
     const int total_h = panel_h + 44;
     const int pad_x = 24;
 
@@ -1199,70 +1199,140 @@ void Menu::draw_show_keys(int window_width, int window_height, const Values &val
     draw_glass_panel(out, 0, 0, panel_w, panel_h, 14.0f, th);
     const std::string title = "SHOW KEYS";
     draw_text_px(out, (panel_w - text_width_px(title, 20, true)) / 2, 14, title, 20, th.title, true);
-    const std::string sub = "CONTROLS REFERENCE";
+
+    std::string sub;
+    if (values.input_mode == 1) {
+        sub = "CONTROLS REFERENCE  -  " + (values.controller_label.empty() ? std::string("CONTROLLER") : values.controller_label);
+    } else if (values.input_mode == 2) {
+        sub = "CONTROLS REFERENCE  -  K+M PASSTHROUGH";
+    } else {
+        sub = "CONTROLS REFERENCE  -  KEYBOARD + MOUSE";
+    }
+    sub = clip_text(sub, panel_w - pad_x * 2, 11, false);
     draw_text_px(out, (panel_w - text_width_px(sub, 11, false)) / 2, 38, sub, 11, th.dim, false);
     hline(out, pad_x, 56, panel_w - pad_x * 2, th.divider);
 
-    auto find_key = [&](const std::string &needle, const char *fallback) -> std::string {
-        for (const auto &r : values.key_rows) {
-            if (r.label.find(needle) != std::string::npos && !r.keys.empty()) {
-                return clip_text(r.keys, 120, 11, false);
+    auto draw_bind_row = [&](int x, int y, const std::string &key, const std::string &label, int max_key_w = 112) {
+        const std::string k = clip_text(key.empty() ? std::string("None") : key, max_key_w, 11, false);
+        const int kw = text_width_px(k, 11, false) + 12;
+        draw_keycap(out, x, y, k, 11, th);
+        draw_text_px(out, x + kw + 8, y + 2, label, 13, th.text, false);
+    };
+
+    if (values.input_mode == 2) {
+        const int card_w = panel_w - pad_x * 2 - 40;
+        const int card_x = (panel_w - card_w) / 2;
+        draw_glass_panel(out, card_x, 82, card_w, 86, 10.0f, th);
+        const std::string m1 = "Keyboard and Mouse are passed directly to the PS2 USB ports.";
+        const std::string m2 = "Configure controls inside the game. Press F1 anytime to release cursor.";
+        draw_text_px(out, (panel_w - text_width_px(m1, 14, true)) / 2, 102, m1, 14, th.text, true);
+        draw_text_px(out, (panel_w - text_width_px(m2, 13, false)) / 2, 130, m2, 13, th.dim, false);
+
+        const int fx = (panel_w - 180) / 2;
+        int fy = 196;
+        draw_text_px(out, fx, fy, "Fast Shortcuts", 13, th.title, true);
+        fy += 26;
+        draw_bind_row(fx, fy, "F1",  "Quick Menu");   fy += 28;
+        draw_bind_row(fx, fy, "F2",  "Picture Look"); fy += 28;
+        draw_bind_row(fx, fy, "F5",  "Quick Save");   fy += 28;
+        draw_bind_row(fx, fy, "F8",  "Quick Load");   fy += 28;
+        draw_bind_row(fx, fy, "F11", "Full Screen");
+    } else {
+        const bool use_pad = (values.input_mode == 1);
+        auto find_bind = [&](const std::string &needle, const char *fallback) -> std::string {
+            for (const auto &r : values.key_rows) {
+                if (r.label.find(needle) != std::string::npos) {
+                    const std::string &src = use_pad ? r.pad : r.keys;
+                    return src.empty() ? std::string("None") : src;
+                }
             }
-        }
-        return fallback;
-    };
+            return fallback;
+        };
 
-    const int col_gap = 28;
-    const int col_w = (panel_w - pad_x * 2 - col_gap) / 2;
-    const int lx = pad_x;
-    const int rx = pad_x + col_w + col_gap;
+        const int col_gap = 20;
+        const int col_w = (panel_w - pad_x * 2 - col_gap * 2) / 3;
+        const int c1x = pad_x;
+        const int c2x = c1x + col_w + col_gap;
+        const int c3x = c2x + col_w + col_gap;
 
-    auto draw_bind_row = [&](int x, int y, const std::string &key, const std::string &label) {
-        const int kw = text_width_px(key, 11, false) + 12;
-        draw_keycap(out, x, y, key, 11, th);
-        draw_text_px(out, x + kw + 10, y + 2, label, 13, th.text, false);
-    };
+        auto draw_cluster = [&](int cx, int top_y, const std::string &up, const std::string &left,
+                                const std::string &down, const std::string &right, const std::string &caption) {
+            const std::string ku = clip_text(up, 52, 11, false);
+            const std::string kl = clip_text(left, 52, 11, false);
+            const std::string kd = clip_text(down, 52, 11, false);
+            const std::string kr = clip_text(right, 52, 11, false);
+            const int wu = text_width_px(ku, 11, false) + 12;
+            const int wl = text_width_px(kl, 11, false) + 12;
+            const int wd = text_width_px(kd, 11, false) + 12;
+            const int wr = text_width_px(kr, 11, false) + 12;
+            const int mid_x = cx + col_w / 2;
+            draw_keycap(out, mid_x - wu / 2, top_y, ku, 11, th);
+            const int row2_w = wl + 6 + wd + 6 + wr;
+            int rx = mid_x - row2_w / 2;
+            draw_keycap(out, rx, top_y + 26, kl, 11, th); rx += wl + 6;
+            draw_keycap(out, rx, top_y + 26, kd, 11, th); rx += wd + 6;
+            draw_keycap(out, rx, top_y + 26, kr, 11, th);
+            const int cw = text_width_px(caption, 11, false);
+            draw_text_px(out, mid_x - cw / 2, top_y + 54, caption, 11, th.dim, false);
+        };
 
-    // Left column: Movement
-    int ly = 72;
-    draw_text_px(out, lx, ly, "Movement", 13, th.title, true);
-    ly += 24;
-    draw_keycap(out, lx + 44, ly, find_key("Left stick Up", "W"), 11, th);
-    ly += 26;
-    draw_keycap(out, lx + 12, ly, find_key("Left stick Left", "A"), 11, th);
-    draw_keycap(out, lx + 44, ly, find_key("Left stick Down", "S"), 11, th);
-    draw_keycap(out, lx + 76, ly, find_key("Left stick Right", "D"), 11, th);
-    ly += 30;
-    draw_text_px(out, lx, ly, "Move Character / Left Stick", 12, th.dim, false);
-    ly += 28;
+        // Column 1: Movement (Left Stick) + Modifiers & System
+        const std::string h1 = "Movement";
+        draw_text_px(out, c1x + (col_w - text_width_px(h1, 13, true)) / 2, 72, h1, 13, th.title, true);
+        draw_cluster(c1x, 96,
+                     find_bind("Left stick Up", use_pad ? "LStick Up" : "W"),
+                     find_bind("Left stick Left", use_pad ? "LStick Left" : "A"),
+                     find_bind("Left stick Down", use_pad ? "LStick Down" : "S"),
+                     find_bind("Left stick Right", use_pad ? "LStick Right" : "D"),
+                     "Move Character / Left Stick");
 
-    // Left column: Modifiers & Targets
-    draw_text_px(out, lx, ly, "Modifiers & Targets", 13, th.title, true);
-    ly += 24;
-    draw_bind_row(lx, ly, find_key("L1", "LShift"), "L1  Block / Guard"); ly += 26;
-    draw_bind_row(lx, ly, find_key("R1", "F"),      "R1  Use / Lock-On"); ly += 26;
-    draw_bind_row(lx, ly, find_key("L2", "Q"),      "L2  Spell / Left");  ly += 26;
-    draw_bind_row(lx, ly, find_key("R2", "R"),      "R2  Heavy / Right"); ly += 26;
-    draw_bind_row(lx, ly, find_key("Start", "Esc"), "Start  Pause");      ly += 26;
-    draw_bind_row(lx, ly, find_key("Select", "Tab"),"Select  Menu");
+        int y1 = 188;
+        draw_text_px(out, c1x, y1, "Modifiers & System", 13, th.title, true);
+        y1 += 24;
+        draw_bind_row(c1x, y1, find_bind("L1", use_pad ? "LB" : "LShift"), "L1");     y1 += 27;
+        draw_bind_row(c1x, y1, find_bind("R1", use_pad ? "RB" : "F"),      "R1");     y1 += 27;
+        draw_bind_row(c1x, y1, find_bind("L2", use_pad ? "LT" : "Q"),      "L2");     y1 += 27;
+        draw_bind_row(c1x, y1, find_bind("R2", use_pad ? "RT" : "R"),      "R2");     y1 += 27;
+        draw_bind_row(c1x, y1, find_bind("Start", use_pad ? "Start" : "Esc"), "Start"); y1 += 27;
+        draw_bind_row(c1x, y1, find_bind("Select", use_pad ? "Back" : "Tab"), "Select");
 
-    // Right column: Actions
-    int ry = 72;
-    draw_text_px(out, rx, ry, "Actions", 13, th.title, true);
-    ry += 24;
-    draw_bind_row(rx, ry, find_key("Cross", "Space"),     "Cross  Jump / Confirm"); ry += 26;
-    draw_bind_row(rx, ry, find_key("Square", "LMouse"),   "Square  Light Attack");  ry += 26;
-    draw_bind_row(rx, ry, find_key("Triangle", "RMouse"), "Triangle  Heavy / Back");ry += 26;
-    draw_bind_row(rx, ry, find_key("Circle", "E"),        "Circle  Grab / Interact");ry += 38;
+        // Column 2: Camera (Right Stick) + D-Pad & Sticks
+        const std::string h2 = "Camera";
+        draw_text_px(out, c2x + (col_w - text_width_px(h2, 13, true)) / 2, 72, h2, 13, th.title, true);
+        draw_cluster(c2x, 96,
+                     find_bind("Right stick Up", use_pad ? "RStick Up" : "None"),
+                     find_bind("Right stick Left", use_pad ? "RStick Left" : "None"),
+                     find_bind("Right stick Down", use_pad ? "RStick Down" : "None"),
+                     find_bind("Right stick Right", use_pad ? "RStick Right" : "None"),
+                     "Move Camera / Right Stick");
 
-    // Right column: Fast Shortcuts
-    draw_text_px(out, rx, ry, "Fast Shortcuts", 13, th.title, true);
-    ry += 24;
-    draw_bind_row(rx, ry, "F1",  "Quick Menu");     ry += 26;
-    draw_bind_row(rx, ry, "F2",  "Picture Look");   ry += 26;
-    draw_bind_row(rx, ry, "F5",  "Quick Save");     ry += 26;
-    draw_bind_row(rx, ry, "F8",  "Quick Load");     ry += 26;
-    draw_bind_row(rx, ry, "F11", "Full Screen");
+        int y2 = 188;
+        draw_text_px(out, c2x, y2, "D-Pad & Sticks", 13, th.title, true);
+        y2 += 24;
+        draw_bind_row(c2x, y2, find_bind("D-pad Up", use_pad ? "D-Pad Up" : "Up"),       "D-Pad Up");    y2 += 27;
+        draw_bind_row(c2x, y2, find_bind("D-pad Down", use_pad ? "D-Pad Down" : "Down"), "D-Pad Down");  y2 += 27;
+        draw_bind_row(c2x, y2, find_bind("D-pad Left", use_pad ? "D-Pad Left" : "Left"), "D-Pad Left");  y2 += 27;
+        draw_bind_row(c2x, y2, find_bind("D-pad Right", use_pad ? "D-Pad Right" : "Right"), "D-Pad Right"); y2 += 27;
+        draw_bind_row(c2x, y2, find_bind("L3", use_pad ? "L3" : "X"),                    "L3");          y2 += 27;
+        draw_bind_row(c2x, y2, find_bind("R3", use_pad ? "R3" : "C"),                    "R3");
+
+        // Column 3: Actions + Fast Shortcuts
+        int y3 = 72;
+        draw_text_px(out, c3x, y3, "Actions", 13, th.title, true);
+        y3 += 24;
+        draw_bind_row(c3x, y3, find_bind("Cross", use_pad ? "A" : "Space"),       "Cross");    y3 += 27;
+        draw_bind_row(c3x, y3, find_bind("Square", use_pad ? "X" : "LMouse"),     "Square");   y3 += 27;
+        draw_bind_row(c3x, y3, find_bind("Triangle", use_pad ? "Y" : "RMouse"),   "Triangle"); y3 += 27;
+        draw_bind_row(c3x, y3, find_bind("Circle", use_pad ? "B" : "E"),          "Circle");   y3 += 38;
+
+        draw_text_px(out, c3x, y3, "Fast Shortcuts", 13, th.title, true);
+        y3 += 24;
+        draw_bind_row(c3x, y3, "F1",  "Quick Menu");   y3 += 27;
+        draw_bind_row(c3x, y3, "F2",  "Picture Look"); y3 += 27;
+        draw_bind_row(c3x, y3, "F5",  "Quick Save");   y3 += 27;
+        draw_bind_row(c3x, y3, "F8",  "Quick Load");   y3 += 27;
+        draw_bind_row(c3x, y3, "F11", "Full Screen");
+    }
 
     int r1[4] = {};
     draw_footer_pill(out, panel_w / 2, panel_h + 10, "Esc", "Back to Menu", "", "", th, r1, nullptr);

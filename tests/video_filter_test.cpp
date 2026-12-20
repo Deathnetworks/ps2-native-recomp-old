@@ -293,7 +293,14 @@ void test_quickmenu_hit_testing_and_pages() {
         check(m.choose() == quickmenu::Command::none, "Show Keys opens internally without Win32 dialog");
         check(m.on_show_keys_page(), "Show Keys page is active");
         m.draw(960, 720, v, pic);
-        check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "Show Keys page renders visible pixels");
+        check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "Show Keys page renders visible pixels (K+M)");
+        for (int mode = 1; mode <= 2; ++mode) {
+            auto vm = v;
+            vm.input_mode = mode;
+            vm.controller_label = "DualSense Wireless Controller (1/1)";
+            m.draw(960, 720, vm, pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "Show Keys page renders visible pixels for input mode");
+        }
         check(m.back() && !m.on_show_keys_page(), "Back from Show Keys returns to main menu");
     }
 
