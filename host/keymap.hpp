@@ -63,6 +63,7 @@ struct Config {
     std::string pace;          // the picture pace ('30', '60', 'off', ...; ps2/pace.hpp) used at the next start, "" when the file has no 'pace' line
     int widescreen = -1;       // the quick menu's widescreen switch: 1 on (16:9), 0 off (4:3), -1 when the file has no 'widescreen' line
     int achievements_save_mode = 0;  // 0 = merge, 1 = strict_save
+    int deinterlace = 0;             // 0 = auto (weave), 1 = off (raw field), 2 = blend (vertical 3-tap scanline blend)
 };
 
 // The picture looks the F2 key goes through. The number is also the video option bits (ps2/video.hpp): bit 0 smooth edges, bit 1 soft, bit 2 sharp (look 4: cubic enlargement + light sharpening; look 5 = sharp + smooth edges).
@@ -79,6 +80,9 @@ std::string with_sharp_2d(const std::string &file_text, int sharp);
 const char *sharp_2d_word(int sharp);  // "soft", "sharp", "sharpest"
 // the same for the 'widescreen' line (on / off; the quick menu writes it the moment it switches)
 std::string with_widescreen(const std::string &file_text, bool on);
+// the same for the 'deinterlace' line (auto / off / blend)
+const char *deinterlace_word(int mode);
+std::string with_deinterlace(const std::string &file_text, int mode);
 
 const char *input_mode_word(InputMode mode);  // "keyboard_mouse", "controller", "km_passthrough"
 const char *input_mode_name(InputMode mode);  // "Keyboard + Mouse", "Controller", "K+M Passthrough"

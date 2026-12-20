@@ -13,7 +13,7 @@
 namespace quickmenu {
 
 enum class Command {
-    none, resume, save, load, look, scale, tex_pack, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
+    none, resume, save, load, look, scale, tex_pack, sharp_2d, deinterlace, overscan, widescreen, fullscreen, keys, quit,
     change_keys,        // the main menu's entry that opens the controls/keys page
     input_mode,         // controls page: cycle InputMode (Keyboard + Mouse | Controller | K+M Passthrough)
     controller_device,  // controls page: cycle active Port 1 controller
@@ -42,6 +42,7 @@ struct Values {
     bool tex_pack_loaded = false;  // a PCSX2 texture pack was loaded when the game started (else the row says so and cannot switch)
     bool tex_pack_on = true;       // its replacements are drawn
     int overscan = 0;           // overscan crop preset (0 off, 1 3%, 2 5%, 3 7%, 4 10%)
+    int deinterlace = 0;        // 0 auto (weave), 1 off, 2 blend
     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
     bool fullscreen = false;

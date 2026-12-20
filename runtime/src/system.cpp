@@ -598,6 +598,9 @@ void set_tex_pack_loaded(bool loaded) { g_tex_pack_loaded.store(loaded, std::mem
 bool tex_pack_loaded() { return g_tex_pack_loaded.load(std::memory_order_relaxed); }
 void set_tex_pack_on(bool on) { g_tex_pack_on.store(on, std::memory_order_relaxed); }
 bool tex_pack_on() { return g_tex_pack_on.load(std::memory_order_relaxed); }
+static std::atomic<int> g_deinterlace_mode{std::getenv("PS2_NO_DEINTERLACE") != nullptr ? 1 : 0};
+void set_deinterlace_mode(int mode) { g_deinterlace_mode.store(mode < 0 ? 0 : (mode > 2 ? 2 : mode), std::memory_order_relaxed); }
+int deinterlace_mode() { return g_deinterlace_mode.load(std::memory_order_relaxed); }
 
 namespace {
 

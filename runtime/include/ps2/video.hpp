@@ -15,4 +15,7 @@ void set_tex_pack_loaded(bool loaded);
 bool tex_pack_loaded();
 void set_tex_pack_on(bool on);
 bool tex_pack_on();
+// Deinterlace mode for the GPU present pass: 0 = auto (weave), 1 = off (raw field), 2 = blend (vertical 3-tap scanline blend).
+void set_deinterlace_mode(int mode);
+int deinterlace_mode();
 }
