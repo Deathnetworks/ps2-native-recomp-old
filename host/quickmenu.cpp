@@ -641,11 +641,12 @@ void main_row_parts(int i, const Values &v, bool quit_armed, std::string &label,
 void draw_footer_pill(Picture &pic, int center_x, int y, const std::string &k1, const std::string &t1,
                       const std::string &k2, const std::string &t2, const ThemePalette &th) {
     const int fs = 13;
+    const bool has_second = !k2.empty() || !t2.empty();
     const int kw1 = text_width_px(k1, fs - 1) + 12;
     const int tw1 = text_width_px(t1, fs);
-    const int kw2 = text_width_px(k2, fs - 1) + 12;
-    const int tw2 = text_width_px(t2, fs);
-    const int pw = 18 + kw1 + 6 + tw1 + 22 + kw2 + 6 + tw2 + 18;
+    const int kw2 = has_second ? (text_width_px(k2, fs - 1) + 12) : 0;
+    const int tw2 = has_second ? text_width_px(t2, fs) : 0;
+    const int pw = has_second ? (18 + kw1 + 6 + tw1 + 22 + kw2 + 6 + tw2 + 18) : (18 + kw1 + 6 + tw1 + 18);
     const int ph = 32;
     const int px = center_x - pw / 2;
     draw_glass_panel(pic, px, y, pw, ph, 10.0f, th);
@@ -653,10 +654,12 @@ void draw_footer_pill(Picture &pic, int center_x, int y, const std::string &k1, 
     draw_keycap(pic, cx, y + 6, k1, fs - 1, th);
     cx += kw1 + 6;
     draw_text_px(pic, cx, y + 7, t1, fs, th.text);
-    cx += tw1 + 22;
-    draw_keycap(pic, cx, y + 6, k2, fs - 1, th);
-    cx += kw2 + 6;
-    draw_text_px(pic, cx, y + 7, t2, fs, th.text);
+    if (has_second) {
+        cx += tw1 + 22;
+        draw_keycap(pic, cx, y + 6, k2, fs - 1, th);
+        cx += kw2 + 6;
+        draw_text_px(pic, cx, y + 7, t2, fs, th.text);
+    }
 }
 
 }  // namespace
@@ -922,6 +925,19 @@ bool Menu::select_at(int x, int y) {
     return false;
 }
 
+int Menu::click_delta(int x, int /*y*/) const {
+    if (page_ == Page::main) {
+        if (selected_ >= 0 && selected_ < kEntries && main_val_w_[selected_] > 0) {
+            if (x >= main_val_x_[selected_] - 6 && x < main_val_x_[selected_] + 18) return -1;
+        }
+    } else if (page_ == Page::keys) {
+        if (selected_ >= 0 && selected_ < header_rows() && selected_ < 2 && header_val_w_[selected_] > 0) {
+            if (x >= header_val_x_[selected_] - 6 && x < header_val_x_[selected_] + 18) return -1;
+        }
+    }
+    return 1;
+}
+
 void Menu::draw(int window_width, int window_height, const Values &values, Picture &out) {
     if (page_ == Page::keys) { draw_keys(window_width, window_height, values, out); return; }
     if (page_ == Page::show_keys) { draw_show_keys(window_width, window_height, values, out); return; }
@@ -970,10 +986,17 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
         draw_text_px(out, pad_x + 34, ry + 5, label, 14, fg, sel);
         if (!val.empty()) {
             const int vw = text_width_px(val, 13, false);
-            draw_text_px(out, panel_w - pad_x - 10 - vw, ry + 6, val, 13, sel ? th.pill_text : dfg, false);
-        } else if (!keycap.empty()) {
-            const int kw = text_width_px(keycap, 11, false) + 12;
-            draw_keycap(out, panel_w - pad_x - 10 - kw, ry + 5, keycap, 11, th);
+            const int vx = panel_w - pad_x - 10 - vw;
+            main_val_x_[i] = (val.front() == '<') ? (out.x + vx) : 0;
+            main_val_w_[i] = (val.front() == '<') ? vw : 0;
+            draw_text_px(out, vx, ry + 6, val, 13, sel ? th.pill_text : dfg, false);
+        } else {
+            main_val_x_[i] = 0;
+            main_val_w_[i] = 0;
+            if (!keycap.empty()) {
+                const int kw = text_width_px(keycap, 11, false) + 12;
+                draw_keycap(out, panel_w - pad_x - 10 - kw, ry + 5, keycap, 11, th);
+            }
         }
         ry += row_h;
     }
@@ -1022,7 +1045,13 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
         const std::string val = i == 0 ? ("< " + (values.input_mode_name.empty() ? std::string("Keyboard + Mouse") : values.input_mode_name) + " >")
                                        : ("< " + (values.controller_label.empty() ? std::string("None detected") : values.controller_label) + " >");
         draw_text_px(out, pad_x + 34, ry + 6, lbl, 14, sel ? th.pill_text : th.text, sel);
-        draw_text_px(out, panel_w - pad_x - 12 - text_width_px(val, 13), ry + 6, val, 13, sel ? th.pill_text : th.dim);
+        const int vw = text_width_px(val, 13);
+        const int vx = panel_w - pad_x - 12 - vw;
+        if (i < 2) {
+            header_val_x_[i] = out.x + vx;
+            header_val_w_[i] = vw;
+        }
+        draw_text_px(out, vx, ry + 6, val, 13, sel ? th.pill_text : th.dim);
         ry += row_h + 4;
     }
     ry += 10;

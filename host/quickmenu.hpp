@@ -141,6 +141,7 @@ public:
     Command side(int delta = 1);               // left (-1) and right (+1): entries that cycle values or switch binding columns, else none
     bool quit_armed() const { return quit_armed_; }
     bool select_at(int x, int y);
+    int click_delta(int x, int y) const;       // -1 when clicking the '<' bracket of an option row, else +1
     void set_tex_pack_usable(bool usable) { tex_pack_usable_ = usable; }  // left/right on the texture pack row switch it only when a pack is in use
     // --- the controls/keys page (Change keys): input mode, controller selector, 2-column table, 3s capture, defaults popup ---
     bool on_keys_page() const { return page_ == Page::keys; }
@@ -199,6 +200,8 @@ private:
     // where the last drawing put the entries, for the mouse
     int entry_x_ = 0, entry_y_ = 0, entry_w_ = 0, entry_h_ = 0;
     int main_row_y_[17] = {};
+    int main_val_x_[17] = {}, main_val_w_[17] = {};
+    int header_val_x_[2] = {}, header_val_w_[2] = {};
 };
 
 }  // namespace quickmenu
