@@ -371,6 +371,33 @@ void dump_toast_screenshots(const std::string &dir) {
     }
 }
 
+void dump_show_keys_screenshots(const std::string &dir) {
+    const auto def = keymap::defaults();
+    for (int mode = 0; mode <= 1; ++mode) {
+        quickmenu::Values v;
+        v.menu_theme = 0;
+        v.menu_theme_name = keymap::menu_theme_name(0);
+        v.input_mode = mode;
+        v.controller_label = "DualSense Wireless Controller (1/1)";
+        for (int a = 0; a < keymap::kChangeableCount; ++a) {
+            v.key_rows.push_back({
+                keymap::action_label(a),
+                keymap::keys_text(def, a),
+                keymap::pad_bind_name(def.pad_inputs[a])
+            });
+        }
+        quickmenu::Menu m;
+        m.open();
+        quickmenu::Picture pic;
+        m.draw(960, 720, v, pic);
+        const int row14_y = pic.y + 52 + 20 + 14 * 28 + 14;
+        m.select_at(pic.x + pic.width / 2, row14_y);
+        m.choose();
+        m.draw(960, 720, v, pic);
+        write_raw_rgba(dir + (mode == 0 ? "/11-show-keys-km.rgba" : "/12-show-keys-controller.rgba"), pic);
+    }
+}
+
 void dump_theme_screenshots(const std::string &dir) {
     auto make_values = [](int theme) {
         quickmenu::Values v;
@@ -446,6 +473,10 @@ int main(int argc, char **argv) {
     }
     if (argc == 3 && std::strcmp(argv[1], "--dump-toasts") == 0) {
         dump_toast_screenshots(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--dump-show-keys") == 0) {
+        dump_show_keys_screenshots(argv[2]);
         return 0;
     }
     test_keymap_deinterlace_and_bilinear();

@@ -1286,15 +1286,19 @@ void Menu::draw_show_keys(int window_width, int window_height, const Values &val
                      find_bind("Left stick Right", use_pad ? "LStick Right" : "D"),
                      "Move Character / Left Stick");
 
-        int y1 = 188;
-        draw_text_px(out, c1x, y1, "Modifiers & System", 13, th.title, true);
+        const int bottom_y = 212;
+        const int c1b = c1x + 36;
+        const int c2b = c2x + 36;
+
+        int y1 = bottom_y;
+        draw_text_px(out, c1b, y1, "Modifiers & System", 13, th.title, true);
         y1 += 24;
-        draw_bind_row(c1x, y1, find_bind("L1", use_pad ? "LB" : "LShift"), "L1");     y1 += 27;
-        draw_bind_row(c1x, y1, find_bind("R1", use_pad ? "RB" : "F"),      "R1");     y1 += 27;
-        draw_bind_row(c1x, y1, find_bind("L2", use_pad ? "LT" : "Q"),      "L2");     y1 += 27;
-        draw_bind_row(c1x, y1, find_bind("R2", use_pad ? "RT" : "R"),      "R2");     y1 += 27;
-        draw_bind_row(c1x, y1, find_bind("Start", use_pad ? "Start" : "Esc"), "Start"); y1 += 27;
-        draw_bind_row(c1x, y1, find_bind("Select", use_pad ? "Back" : "Tab"), "Select");
+        draw_bind_row(c1b, y1, find_bind("L1", use_pad ? "LB" : "LShift"), "L1");     y1 += 27;
+        draw_bind_row(c1b, y1, find_bind("R1", use_pad ? "RB" : "F"),      "R1");     y1 += 27;
+        draw_bind_row(c1b, y1, find_bind("L2", use_pad ? "LT" : "Q"),      "L2");     y1 += 27;
+        draw_bind_row(c1b, y1, find_bind("R2", use_pad ? "RT" : "R"),      "R2");     y1 += 27;
+        draw_bind_row(c1b, y1, find_bind("Start", use_pad ? "Start" : "Esc"), "Start"); y1 += 27;
+        draw_bind_row(c1b, y1, find_bind("Select", use_pad ? "Back" : "Tab"), "Select");
 
         // Column 2: Camera (Right Stick) + D-Pad & Sticks
         const std::string h2 = "Camera";
@@ -1306,15 +1310,15 @@ void Menu::draw_show_keys(int window_width, int window_height, const Values &val
                      find_bind("Right stick Right", use_pad ? "RStick Right" : "None"),
                      "Move Camera / Right Stick");
 
-        int y2 = 188;
-        draw_text_px(out, c2x, y2, "D-Pad & Sticks", 13, th.title, true);
+        int y2 = bottom_y;
+        draw_text_px(out, c2b, y2, "D-Pad & Sticks", 13, th.title, true);
         y2 += 24;
-        draw_bind_row(c2x, y2, find_bind("D-pad Up", use_pad ? "D-Pad Up" : "Up"),       "D-Pad Up");    y2 += 27;
-        draw_bind_row(c2x, y2, find_bind("D-pad Down", use_pad ? "D-Pad Down" : "Down"), "D-Pad Down");  y2 += 27;
-        draw_bind_row(c2x, y2, find_bind("D-pad Left", use_pad ? "D-Pad Left" : "Left"), "D-Pad Left");  y2 += 27;
-        draw_bind_row(c2x, y2, find_bind("D-pad Right", use_pad ? "D-Pad Right" : "Right"), "D-Pad Right"); y2 += 27;
-        draw_bind_row(c2x, y2, find_bind("L3", use_pad ? "L3" : "X"),                    "L3");          y2 += 27;
-        draw_bind_row(c2x, y2, find_bind("R3", use_pad ? "R3" : "C"),                    "R3");
+        draw_bind_row(c2b, y2, find_bind("D-pad Up", use_pad ? "D-Pad Up" : "Up"),       "D-Pad Up");    y2 += 27;
+        draw_bind_row(c2b, y2, find_bind("D-pad Down", use_pad ? "D-Pad Down" : "Down"), "D-Pad Down");  y2 += 27;
+        draw_bind_row(c2b, y2, find_bind("D-pad Left", use_pad ? "D-Pad Left" : "Left"), "D-Pad Left");  y2 += 27;
+        draw_bind_row(c2b, y2, find_bind("D-pad Right", use_pad ? "D-Pad Right" : "Right"), "D-Pad Right"); y2 += 27;
+        draw_bind_row(c2b, y2, find_bind("L3", use_pad ? "L3" : "X"),                    "L3");          y2 += 27;
+        draw_bind_row(c2b, y2, find_bind("R3", use_pad ? "R3" : "C"),                    "R3");
 
         // Column 3: Actions + Fast Shortcuts
         int y3 = 72;
@@ -1323,8 +1327,9 @@ void Menu::draw_show_keys(int window_width, int window_height, const Values &val
         draw_bind_row(c3x, y3, find_bind("Cross", use_pad ? "A" : "Space"),       "Cross");    y3 += 27;
         draw_bind_row(c3x, y3, find_bind("Square", use_pad ? "X" : "LMouse"),     "Square");   y3 += 27;
         draw_bind_row(c3x, y3, find_bind("Triangle", use_pad ? "Y" : "RMouse"),   "Triangle"); y3 += 27;
-        draw_bind_row(c3x, y3, find_bind("Circle", use_pad ? "B" : "E"),          "Circle");   y3 += 38;
+        draw_bind_row(c3x, y3, find_bind("Circle", use_pad ? "B" : "E"),          "Circle");
 
+        y3 = bottom_y;
         draw_text_px(out, c3x, y3, "Fast Shortcuts", 13, th.title, true);
         y3 += 24;
         draw_bind_row(c3x, y3, "F1",  "Quick Menu");   y3 += 27;
