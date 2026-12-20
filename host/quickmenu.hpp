@@ -13,7 +13,7 @@
 namespace quickmenu {
 
 enum class Command {
-    none, resume, save, load, look, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, keys, quit,
+    none, resume, save, load, look, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, theme, keys, quit,
     change_keys,        // the main menu's entry that opens the controls/keys page
     input_mode,         // controls page: cycle InputMode (Keyboard + Mouse | Controller | K+M Passthrough)
     controller_device,  // controls page: cycle active Port 1 controller
@@ -47,6 +47,8 @@ struct Values {
     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
     bool fullscreen = false;
+    int menu_theme = 0;
+    std::string menu_theme_name;
     // the controls/keys page: input mode, controller selector, 2-column binding rows, and status note
     int input_mode = 0;            // 0 KeyboardMouse, 1 Controller, 2 KmPassthrough
     std::string input_mode_name;   // "Keyboard + Mouse", "Controller", "K+M Passthrough"

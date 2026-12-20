@@ -95,7 +95,7 @@ Press **`F1`** in-game to open the Quick Menu and choose **Change Keys**. Three 
 - **Controller** (`controller`): selects any connected `SDL_GameController` for Port 1 (with GUID persistence and hotplug support) and lets you rebind buttons, triggers, and axes in a unified 2-column table with 3-second countdown capture.
 - **K+M Passthrough** (`km_passthrough`): forwards raw keyboard and mouse input directly to the emulated PS2 USB HID (`USBD.IRX`) boot-protocol keyboard and mouse for games with native PS2 K+M support (`F1` always releases the cursor).
 
-See [`docs/controller_input.md`](docs/controller_input.md) for UI screenshots, `keys.ini` schema, and USB HID details.
+See [`docs/controller_input.md`](docs/controller_input.md) for UI screenshots, `keys.ini` schema, and USB HID details, and [`docs/menu_themes.md`](docs/menu_themes.md) for the **PlayStation Glass** Quick Menu and its 11 selectable themes.
 
 ## Offline runtime inspection
 

@@ -8,23 +8,314 @@
 namespace quickmenu {
 namespace {
 
-constexpr int kEntries = 16;
-constexpr Command kCommands[kEntries] = {Command::resume,      Command::save,       Command::load,        Command::look,       Command::scale,
-                                         Command::tex_pack,    Command::sharp_2d,   Command::deinterlace, Command::bilinear,   Command::overscan,
-                                         Command::widescreen,  Command::fullscreen, Command::trophies,    Command::keys,       Command::change_keys, Command::quit};
-// the program's key for the same thing, shown dim at the right end of the entry
-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "F11", "", "", "", ""};
+constexpr int kEntries = 17;
+constexpr Command kCommands[kEntries] = {
+    Command::resume,      Command::save,        Command::load,      Command::look,        Command::scale,
+    Command::tex_pack,    Command::sharp_2d,    Command::deinterlace, Command::bilinear,  Command::overscan,
+    Command::widescreen,  Command::fullscreen,  Command::theme,     Command::trophies,    Command::keys,
+    Command::change_keys, Command::quit};
+// the program's key for the same thing, shown as a keycap badge at the right end of the entry
+constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "", "F11", "", "", "", "", ""};
 constexpr int kVisibleRows = 10;  // lines of the binding/trophies table shown at once; the table scrolls
 constexpr int kKeysPageChars = 64;
 
 constexpr std::uint32_t rgba(int r, int g, int b, int a) {
-    return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b) << 16 | static_cast<std::uint32_t>(a) << 24;
+    return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b) << 16 |
+           static_cast<std::uint32_t>(a) << 24;
 }
-constexpr std::uint32_t kPanel = rgba(12, 14, 20, 215), kFrame = rgba(96, 104, 124, 255), kTitle = rgba(240, 200, 110, 255),
-                        kText = rgba(226, 229, 236, 255), kBar = rgba(236, 190, 88, 248), kBarText = rgba(16, 16, 20, 255),
-                        kDim = rgba(140, 146, 162, 255), kBarDim = rgba(84, 62, 24, 255),
-                        kRowHighlight = rgba(36, 42, 58, 235), kCaptureBar = rgba(196, 92, 52, 248),
-                        kScrim = rgba(6, 8, 12, 190), kPopupBg = rgba(20, 24, 34, 248);
+
+struct ThemePalette {
+    std::uint32_t panel_top;
+    std::uint32_t panel_bot;
+    std::uint32_t border;
+    std::uint32_t sheen;
+    std::uint32_t divider;
+    std::uint32_t title;
+    std::uint32_t text;
+    std::uint32_t dim;
+    std::uint32_t pill_bg;
+    std::uint32_t pill_border;
+    std::uint32_t pill_accent;
+    std::uint32_t pill_text;
+    std::uint32_t pill_dim;
+    std::uint32_t keycap_bg;
+    std::uint32_t keycap_border;
+    std::uint32_t keycap_text;
+    std::uint32_t row_hover;
+    std::uint32_t capture_bg;
+    std::uint32_t capture_border;
+    std::uint32_t capture_text;
+    std::uint32_t scrim;
+    std::uint32_t popup_top;
+    std::uint32_t popup_bot;
+    std::uint32_t popup_border;
+    std::uint32_t prog_track;
+    std::uint32_t prog_fill;
+};
+
+constexpr ThemePalette kThemes[11] = {
+    // 0: Dark (Theme A — PlayStation Glass: Frosted Obsidian + Sapphire Blue & Warm Gold)
+    {
+        rgba(14, 18, 28, 228),   rgba(8, 11, 19, 238),    rgba(104, 134, 188, 175), rgba(210, 228, 255, 70),
+        rgba(86, 108, 148, 125), rgba(245, 206, 118, 255), rgba(232, 238, 248, 255), rgba(146, 160, 184, 255),
+        rgba(38, 86, 168, 220),  rgba(116, 164, 240, 170), rgba(245, 206, 118, 255), rgba(255, 255, 255, 255),
+        rgba(208, 224, 250, 255), rgba(28, 36, 54, 220),  rgba(96, 116, 154, 180),  rgba(182, 196, 220, 255),
+        rgba(28, 38, 58, 210),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(4, 6, 12, 178),     rgba(20, 26, 40, 246),   rgba(12, 16, 26, 250),    rgba(245, 206, 118, 210),
+        rgba(30, 38, 56, 225),   rgba(245, 206, 118, 245),
+    },
+    // 1: Light (Frosted Alabaster + Cobalt Blue & Dark Slate text)
+    {
+        rgba(244, 247, 252, 238), rgba(226, 233, 244, 244), rgba(138, 156, 186, 215), rgba(255, 255, 255, 225),
+        rgba(170, 184, 208, 185), rgba(24, 76, 168, 255),   rgba(24, 32, 48, 255),    rgba(90, 104, 128, 255),
+        rgba(32, 94, 202, 236),   rgba(18, 66, 156, 210),   rgba(14, 46, 118, 255),   rgba(255, 255, 255, 255),
+        rgba(218, 232, 255, 255), rgba(210, 220, 236, 235), rgba(154, 170, 198, 220), rgba(40, 52, 74, 255),
+        rgba(206, 218, 238, 225), rgba(206, 86, 36, 240),   rgba(156, 56, 18, 230),   rgba(255, 255, 255, 255),
+        rgba(18, 26, 40, 140),    rgba(248, 250, 254, 250), rgba(232, 238, 248, 252), rgba(32, 94, 202, 220),
+        rgba(196, 208, 228, 235), rgba(32, 94, 202, 245),
+    },
+    // 2: Blue (Deep Sapphire + Cyan)
+    {
+        rgba(10, 24, 52, 232),   rgba(6, 14, 34, 242),    rgba(76, 168, 226, 185),  rgba(170, 232, 255, 76),
+        rgba(56, 124, 178, 135), rgba(94, 226, 255, 255), rgba(226, 242, 255, 255), rgba(132, 174, 208, 255),
+        rgba(18, 98, 166, 228),  rgba(94, 226, 255, 190), rgba(94, 226, 255, 255),  rgba(255, 255, 255, 255),
+        rgba(198, 238, 255, 255), rgba(16, 40, 78, 225),  rgba(72, 146, 204, 185),  rgba(168, 218, 248, 255),
+        rgba(18, 44, 84, 215),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(4, 10, 22, 180),    rgba(14, 32, 68, 248),   rgba(8, 18, 42, 252),     rgba(94, 226, 255, 210),
+        rgba(18, 42, 78, 225),   rgba(94, 226, 255, 245),
+    },
+    // 3: Green (Emerald Obsidian + Mint)
+    {
+        rgba(10, 26, 22, 232),   rgba(6, 16, 14, 242),    rgba(78, 178, 138, 180),  rgba(180, 252, 222, 72),
+        rgba(56, 128, 98, 135),  rgba(110, 242, 186, 255), rgba(228, 246, 238, 255), rgba(134, 176, 158, 255),
+        rgba(20, 110, 78, 228),  rgba(110, 242, 186, 185), rgba(110, 242, 186, 255), rgba(255, 255, 255, 255),
+        rgba(204, 248, 228, 255), rgba(16, 44, 36, 225),  rgba(72, 152, 118, 185),  rgba(170, 226, 202, 255),
+        rgba(18, 48, 38, 215),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(4, 12, 10, 180),    rgba(14, 36, 30, 248),   rgba(8, 22, 18, 252),     rgba(110, 242, 186, 210),
+        rgba(18, 46, 38, 225),   rgba(110, 242, 186, 245),
+    },
+    // 4: Red (Crimson Obsidian + Ruby)
+    {
+        rgba(28, 12, 16, 232),   rgba(16, 7, 10, 242),    rgba(194, 86, 104, 180),  rgba(255, 196, 204, 72),
+        rgba(138, 62, 76, 135),  rgba(255, 134, 148, 255), rgba(246, 232, 236, 255), rgba(182, 138, 148, 255),
+        rgba(148, 30, 48, 228),  rgba(255, 134, 148, 185), rgba(255, 120, 138, 255), rgba(255, 255, 255, 255),
+        rgba(252, 210, 218, 255), rgba(48, 20, 28, 225),  rgba(162, 74, 92, 185),   rgba(232, 180, 190, 255),
+        rgba(52, 22, 30, 215),   rgba(218, 114, 38, 238), rgba(255, 184, 112, 230), rgba(255, 255, 255, 255),
+        rgba(12, 4, 6, 180),     rgba(38, 16, 22, 248),   rgba(22, 10, 14, 252),    rgba(255, 134, 148, 210),
+        rgba(48, 20, 28, 225),   rgba(255, 120, 138, 245),
+    },
+    // 5: Purple (Amethyst Obsidian + Lavender)
+    {
+        rgba(22, 14, 34, 232),   rgba(13, 8, 22, 242),    rgba(154, 112, 214, 180), rgba(226, 204, 255, 72),
+        rgba(112, 80, 158, 135), rgba(206, 164, 255, 255), rgba(238, 232, 248, 255), rgba(164, 144, 192, 255),
+        rgba(98, 48, 164, 228),  rgba(206, 164, 255, 185), rgba(206, 164, 255, 255), rgba(255, 255, 255, 255),
+        rgba(232, 214, 255, 255), rgba(38, 24, 58, 225),  rgba(134, 96, 188, 185),  rgba(210, 188, 238, 255),
+        rgba(42, 28, 64, 215),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(8, 4, 14, 180),     rgba(30, 20, 48, 248),   rgba(18, 12, 30, 252),    rgba(206, 164, 255, 210),
+        rgba(38, 24, 58, 225),   rgba(206, 164, 255, 245),
+    },
+    // 6: PS2 (Midnight Navy BIOS + Electric Cyan & Amber)
+    {
+        rgba(8, 16, 44, 234),    rgba(4, 8, 24, 244),     rgba(74, 152, 234, 190),  rgba(156, 224, 255, 80),
+        rgba(56, 114, 186, 140), rgba(82, 218, 255, 255), rgba(226, 238, 252, 255), rgba(132, 162, 204, 255),
+        rgba(20, 68, 154, 230),  rgba(82, 218, 255, 185), rgba(246, 188, 66, 255),  rgba(255, 255, 255, 255),
+        rgba(202, 232, 255, 255), rgba(14, 28, 68, 225),  rgba(76, 138, 210, 185),  rgba(174, 214, 248, 255),
+        rgba(16, 34, 78, 215),   rgba(208, 104, 34, 238), rgba(255, 188, 96, 230),  rgba(255, 255, 255, 255),
+        rgba(2, 6, 18, 185),     rgba(12, 24, 62, 248),   rgba(6, 12, 34, 252),     rgba(82, 218, 255, 215),
+        rgba(16, 32, 72, 225),   rgba(246, 188, 66, 245),
+    },
+    // 7: PS3 (XMB Glossy Onyx + Ice Silver)
+    {
+        rgba(26, 29, 36, 232),   rgba(10, 12, 16, 244),   rgba(148, 160, 180, 185), rgba(242, 248, 255, 88),
+        rgba(104, 114, 130, 135), rgba(228, 238, 250, 255), rgba(224, 228, 236, 255), rgba(144, 152, 166, 255),
+        rgba(68, 78, 96, 228),   rgba(196, 210, 230, 190), rgba(220, 234, 252, 255), rgba(255, 255, 255, 255),
+        rgba(210, 220, 236, 255), rgba(34, 38, 48, 225),  rgba(124, 134, 152, 185), rgba(196, 206, 220, 255),
+        rgba(38, 44, 54, 215),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(4, 6, 8, 185),      rgba(32, 36, 46, 248),   rgba(16, 18, 24, 252),    rgba(210, 224, 242, 210),
+        rgba(36, 42, 52, 225),   rgba(220, 234, 252, 245),
+    },
+    // 8: PS4 (PS4 Dynamic Blue + White & Gold)
+    {
+        rgba(12, 42, 102, 234),  rgba(6, 22, 62, 244),    rgba(96, 158, 242, 190),  rgba(196, 228, 255, 82),
+        rgba(68, 122, 202, 145), rgba(255, 255, 255, 255), rgba(232, 242, 255, 255), rgba(154, 186, 230, 255),
+        rgba(28, 98, 202, 232),  rgba(136, 192, 255, 195), rgba(246, 206, 98, 255),  rgba(255, 255, 255, 255),
+        rgba(216, 234, 255, 255), rgba(16, 52, 118, 225), rgba(92, 150, 228, 190),  rgba(202, 226, 255, 255),
+        rgba(18, 58, 128, 218),  rgba(212, 100, 38, 238), rgba(255, 176, 108, 230), rgba(255, 255, 255, 255),
+        rgba(4, 12, 32, 182),    rgba(16, 50, 118, 248),  rgba(8, 28, 72, 252),     rgba(246, 206, 98, 215),
+        rgba(18, 54, 120, 225),  rgba(246, 206, 98, 245),
+    },
+    // 9: Xbox (Matte Graphite + Xbox Emerald)
+    {
+        rgba(22, 26, 24, 236),   rgba(13, 16, 15, 246),   rgba(86, 164, 96, 185),   rgba(188, 244, 194, 72),
+        rgba(64, 118, 72, 140),  rgba(112, 232, 122, 255), rgba(232, 240, 234, 255), rgba(146, 164, 150, 255),
+        rgba(16, 124, 16, 234),  rgba(104, 224, 112, 195), rgba(122, 246, 130, 255), rgba(255, 255, 255, 255),
+        rgba(206, 244, 208, 255), rgba(32, 38, 34, 225),  rgba(86, 146, 94, 185),   rgba(186, 218, 190, 255),
+        rgba(32, 42, 34, 218),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(6, 8, 6, 185),      rgba(26, 32, 28, 248),   rgba(16, 20, 18, 252),    rgba(112, 232, 122, 215),
+        rgba(34, 42, 36, 225),   rgba(16, 168, 36, 245),
+    },
+    // 10: Steam (Steam Deck Slate + Valve Blue)
+    {
+        rgba(23, 29, 38, 236),   rgba(15, 20, 28, 246),   rgba(86, 142, 190, 185),  rgba(184, 224, 252, 74),
+        rgba(64, 104, 142, 140), rgba(102, 192, 244, 255), rgba(226, 234, 242, 255), rgba(140, 158, 178, 255),
+        rgba(26, 110, 176, 232), rgba(102, 192, 244, 190), rgba(102, 192, 244, 255), rgba(255, 255, 255, 255),
+        rgba(204, 232, 252, 255), rgba(32, 42, 56, 225),  rgba(86, 132, 174, 185),  rgba(184, 210, 232, 255),
+        rgba(32, 44, 58, 218),   rgba(206, 94, 42, 236),  rgba(255, 168, 104, 230), rgba(255, 255, 255, 255),
+        rgba(6, 10, 14, 185),    rgba(28, 36, 48, 248),   rgba(18, 24, 34, 252),    rgba(102, 192, 244, 215),
+        rgba(32, 42, 56, 225),   rgba(102, 192, 244, 245),
+    },
+};
+
+const ThemePalette &palette_for(int theme_idx) {
+    return kThemes[std::clamp(theme_idx, 0, 10)];
+}
+
+inline std::uint32_t lerp_rgba(std::uint32_t a, std::uint32_t b, int num, int den) {
+    if (den <= 0) return a;
+    const int t = std::clamp(num, 0, den);
+    const auto mix = [&](int shift) -> std::uint32_t {
+        const int ca = static_cast<int>((a >> shift) & 0xFFu);
+        const int cb = static_cast<int>((b >> shift) & 0xFFu);
+        return static_cast<std::uint32_t>(ca + ((cb - ca) * t) / den);
+    };
+    return mix(0) | (mix(8) << 8) | (mix(16) << 16) | (mix(24) << 24);
+}
+
+inline void blend_pixel(Picture &p, int x, int y, std::uint32_t src) {
+    if (x < 0 || y < 0 || x >= p.width || y >= p.height) return;
+    const std::uint32_t sa = (src >> 24) & 0xFFu;
+    if (sa == 0) return;
+    std::uint32_t &dst = p.rgba[static_cast<std::size_t>(y) * p.width + x];
+    if (sa == 255 || ((dst >> 24) & 0xFFu) == 0) {
+        dst = src;
+        return;
+    }
+    const std::uint32_t da = (dst >> 24) & 0xFFu;
+    const std::uint32_t inv = 255u - sa;
+    const std::uint32_t out_a = sa + (da * inv + 127u) / 255u;
+    if (out_a == 0) {
+        dst = 0;
+        return;
+    }
+    const std::uint32_t sr = src & 0xFFu, sg = (src >> 8) & 0xFFu, sb = (src >> 16) & 0xFFu;
+    const std::uint32_t dr = dst & 0xFFu, dg = (dst >> 8) & 0xFFu, db = (dst >> 16) & 0xFFu;
+    const std::uint32_t r = (sr * sa * 255u + dr * da * inv + out_a * 127u) / (out_a * 255u);
+    const std::uint32_t g = (sg * sa * 255u + dg * da * inv + out_a * 127u) / (out_a * 255u);
+    const std::uint32_t b = (sb * sa * 255u + db * da * inv + out_a * 127u) / (out_a * 255u);
+    dst = std::min(r, 255u) | (std::min(g, 255u) << 8) | (std::min(b, 255u) << 16) | (std::min(out_a, 255u) << 24);
+}
+
+inline bool in_rounded_rect(int dx, int dy, int w, int h, int r) {
+    if (r <= 0) return true;
+    int cx = -1, cy = -1;
+    if (dx < r) cx = r - 1;
+    else if (dx >= w - r) cx = w - r;
+    if (dy < r) cy = r - 1;
+    else if (dy >= h - r) cy = h - r;
+    if (cx < 0 || cy < 0) return true;
+    const int ox = dx - cx;
+    const int oy = dy - cy;
+    return ox * ox + oy * oy <= r * r;
+}
+
+void fill_rounded_rect(Picture &p, int x, int y, int w, int h, int r, std::uint32_t color) {
+    if (w <= 0 || h <= 0) return;
+    r = std::clamp(r, 0, std::min(w, h) / 2);
+    const int y0 = std::max(0, y), y1 = std::min(p.height, y + h);
+    const int x0 = std::max(0, x), x1 = std::min(p.width, x + w);
+    for (int py = y0; py < y1; ++py) {
+        const int dy = py - y;
+        for (int px = x0; px < x1; ++px) {
+            if (in_rounded_rect(px - x, dy, w, h, r)) blend_pixel(p, px, py, color);
+        }
+    }
+}
+
+void fill_vgradient_rounded_rect(Picture &p, int x, int y, int w, int h, int r, std::uint32_t top, std::uint32_t bot) {
+    if (w <= 0 || h <= 0) return;
+    r = std::clamp(r, 0, std::min(w, h) / 2);
+    const int y0 = std::max(0, y), y1 = std::min(p.height, y + h);
+    const int x0 = std::max(0, x), x1 = std::min(p.width, x + w);
+    const int den = std::max(1, h - 1);
+    for (int py = y0; py < y1; ++py) {
+        const int dy = py - y;
+        const std::uint32_t col = lerp_rgba(top, bot, dy, den);
+        for (int px = x0; px < x1; ++px) {
+            if (in_rounded_rect(px - x, dy, w, h, r)) blend_pixel(p, px, py, col);
+        }
+    }
+}
+
+void stroke_rounded_rect(Picture &p, int x, int y, int w, int h, int r, int thickness, std::uint32_t color) {
+    if (w <= 0 || h <= 0 || thickness <= 0) return;
+    r = std::clamp(r, 0, std::min(w, h) / 2);
+    const int iw = w - 2 * thickness;
+    const int ih = h - 2 * thickness;
+    const int ir = std::max(0, r - thickness);
+    const int y0 = std::max(0, y), y1 = std::min(p.height, y + h);
+    const int x0 = std::max(0, x), x1 = std::min(p.width, x + w);
+    for (int py = y0; py < y1; ++py) {
+        const int dy = py - y;
+        for (int px = x0; px < x1; ++px) {
+            const int dx = px - x;
+            if (!in_rounded_rect(dx, dy, w, h, r)) continue;
+            const bool inside = iw > 0 && ih > 0 && dx >= thickness && dx < w - thickness &&
+                                dy >= thickness && dy < h - thickness &&
+                                in_rounded_rect(dx - thickness, dy - thickness, iw, ih, ir);
+            if (!inside) blend_pixel(p, px, py, color);
+        }
+    }
+}
+
+void draw_glass_panel(Picture &p, int x, int y, int w, int h, int r, int border_w,
+                      std::uint32_t top, std::uint32_t bot, std::uint32_t border, std::uint32_t sheen) {
+    fill_vgradient_rounded_rect(p, x, y, w, h, r, top, bot);
+    // Subtle 1px top highlight sheen inside the top edge
+    const int sheen_y = y + border_w;
+    const int sheen_x0 = x + std::max(border_w + 1, r);
+    const int sheen_x1 = x + w - std::max(border_w + 1, r);
+    for (int px = sheen_x0; px < sheen_x1; ++px) blend_pixel(p, px, sheen_y, sheen);
+    stroke_rounded_rect(p, x, y, w, h, r, border_w, border);
+}
+
+void draw_active_pill(Picture &p, int x, int y, int w, int h, int r, int accent_w, const ThemePalette &th) {
+    fill_rounded_rect(p, x, y, w, h, r, th.pill_bg);
+    stroke_rounded_rect(p, x, y, w, h, r, 1, th.pill_border);
+    const int bar_h = std::max(2, h - 4);
+    fill_rounded_rect(p, x + 2, y + (h - bar_h) / 2, accent_w, bar_h, std::max(1, accent_w / 2), th.pill_accent);
+}
+
+void draw_divider(Picture &p, int x, int y, int w, int h, std::uint32_t color) {
+    for (int dy = 0; dy < h; ++dy) {
+        for (int dx = 0; dx < w; ++dx) blend_pixel(p, x + dx, y + dy, color);
+    }
+}
+
+void draw_keycap(Picture &p, Canvas &c, int right_x, int y, int bar_h_px, int s,
+                 const std::string &key, bool lit, const ThemePalette &th) {
+    if (key.empty()) return;
+    const int text_w = static_cast<int>(key.size()) * 6 * s - s;
+    const int pad_x = std::max(3, 3 * s);
+    const int cap_w = text_w + 2 * pad_x;
+    const int cap_h = std::min(bar_h_px - 2, 8 * s + std::max(2, 2 * s));
+    const int cap_x = right_x - cap_w;
+    const int cap_y = y + (bar_h_px - cap_h) / 2;
+    const int cap_r = std::max(2, 2 * s);
+    const std::uint32_t bg = lit ? rgba(255, 255, 255, 42) : th.keycap_bg;
+    const std::uint32_t bd = lit ? rgba(255, 255, 255, 110) : th.keycap_border;
+    const std::uint32_t fg = lit ? th.pill_text : th.keycap_text;
+    fill_rounded_rect(p, cap_x, cap_y, cap_w, cap_h, cap_r, bg);
+    stroke_rounded_rect(p, cap_x, cap_y, cap_w, cap_h, cap_r, 1, bd);
+    c.text(cap_x + pad_x, cap_y + (cap_h - 8 * s) / 2, s, key, fg);
+}
+
+std::uint32_t trophy_badge_color(const std::string &badge) {
+    if (badge == "[B]") return rgba(205, 127, 50, 235);
+    if (badge == "[S]") return rgba(186, 196, 210, 235);
+    if (badge == "[G]") return rgba(240, 194, 72, 240);
+    if (badge == "[P]") return rgba(132, 212, 255, 240);
+    return rgba(110, 122, 144, 220);
+}
 
 std::string entry_text(int i, const Values &v, bool quit_armed) {
     switch (kCommands[i]) {
@@ -61,6 +352,10 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
         if (v.widescreen_built) return "Widescreen: 16:9 (built into this game)";
         return std::string("Widescreen:  < ") + (v.widescreen ? "16:9" : "4:3") + " >";
     case Command::fullscreen: return std::string("Full screen: ") + (v.fullscreen ? "on" : "off");
+    case Command::theme: {
+        const std::string name = v.menu_theme_name.empty() ? "Dark" : v.menu_theme_name;
+        return "Menu theme:  < " + name + " >";
+    }
     case Command::trophies:
         if (!v.trophies_available) return "Trophies: none";
         return "Trophies (" + std::to_string(v.trophies_unlocked) + "/" + std::to_string(v.trophies_total) + ")";
@@ -283,8 +578,9 @@ Command Menu::side(int delta) {
         return Command::none;
     }
     const Command c = kCommands[selected_];
-    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::deinterlace || c == Command::bilinear || c == Command::overscan || c == Command::widescreen ||
-                   c == Command::fullscreen || (c == Command::tex_pack && tex_pack_usable_)
+    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::deinterlace ||
+                   c == Command::bilinear || c == Command::overscan || c == Command::widescreen ||
+                   c == Command::fullscreen || c == Command::theme || (c == Command::tex_pack && tex_pack_usable_)
                ? c
                : Command::none;
 }
@@ -334,6 +630,7 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
     static const std::string kTitleText = "Controls - the game waits";
     static const std::string kHint = "Enter/click: bind  Left/Right: mode/col  Esc/Circle: back";
     static const std::string kFixed = "Not usable: F1 F2 F5 F8 F9 F11 (the program's)";
+    const ThemePalette &th = palette_for(values.menu_theme);
     input_mode_ = std::clamp(values.input_mode, 0, 2);
     key_rows_ = static_cast<int>(values.key_rows.size());
     fit();
@@ -354,13 +651,13 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
     out.height = units_h * s;
     out.x = std::max(0, (window_width - out.width) / 2);
     out.y = std::max(0, (window_height - out.height) / 2);
-    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, kPanel);
+    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, 0u);
     Canvas c{out};
-    const int frame = std::max(1, s / 2);
-    c.fill(0, 0, out.width, frame, kFrame);
-    c.fill(0, out.height - frame, out.width, frame, kFrame);
-    c.fill(0, 0, frame, out.height, kFrame);
-    c.fill(out.width - frame, 0, frame, out.height, kFrame);
+
+    const int outer_r = std::min(12, std::max(4, 6 * s));
+    const int pill_r = std::min(7, std::max(3, 3 * s));
+    const int accent_w = std::max(2, std::min(4, 2 * s));
+    draw_glass_panel(out, 0, 0, out.width, out.height, outer_r, 1, th.panel_top, th.panel_bot, th.border, th.sheen);
 
     const auto fit_text = [](const std::string &t, std::size_t max) { return t.size() <= max ? t : t.substr(0, max - 3) + "..."; };
     const int text_x = (pad + bar_pad) * s, inner_w = out.width - 2 * pad * s;
@@ -375,13 +672,13 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
     cap_x_ = cap_y_ = cap_w_ = cap_h_ = 0;
 
     int y = pad * s;
-    c.text(text_x, y, s, kTitleText, kTitle);
+    c.text(text_x, y, s, kTitleText, th.title);
     if (t_rows > shown) {
         const std::string where = std::to_string(top_ + 1) + "-" + std::to_string(top_ + shown) + " of " + std::to_string(t_rows);
-        c.text(out.width - text_x - static_cast<int>(where.size()) * 6 * s + s, y, s, where, kDim);
+        c.text(out.width - text_x - static_cast<int>(where.size()) * 6 * s + s, y, s, where, th.dim);
     }
     y += 8 * s + 6 * s;
-    c.fill(pad * s, y, inner_w, std::max(1, s / 2), kFrame);
+    draw_divider(out, pad * s, y, inner_w, 1, th.divider);
     y += 6 * s;
 
     entry_x_ = out.x + pad * s;
@@ -389,19 +686,23 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
     entry_h_ = bar_h * s;
     header_y_ = out.y + y;
 
-    const auto full_row = [&](int index, const std::string &text) {
+    const auto full_row = [&](int index, const std::string &text, bool subtle_pill) {
         const bool lit = !defaults_popup_ && index == selected_;
-        if (lit) c.fill(pad * s, y, inner_w, bar_h * s, kBar);
-        c.text(text_x, y + 2 * s, s, fit_text(text, kKeysPageChars), lit ? kBarText : kText);
+        if (lit) {
+            draw_active_pill(out, pad * s, y, inner_w, bar_h * s - 1, pill_r, accent_w, th);
+        } else if (subtle_pill) {
+            fill_rounded_rect(out, pad * s, y, inner_w, bar_h * s - 1, pill_r, th.row_hover);
+        }
+        c.text(text_x, y + 2 * s, s, fit_text(text, kKeysPageChars), lit ? th.pill_text : th.text);
         y += bar_h * s;
     };
 
-    // Row 0: Input mode selector
-    full_row(0, "Input mode:  < " + values.input_mode_name + " >");
+    // Row 0: Input mode selector (rounded header pill)
+    full_row(0, "Input mode:  < " + values.input_mode_name + " >", true);
     // Row 1 (Controller mode only): Controller device selector
     if (input_mode_ == 1) {
         const std::string ctrl = values.controller_label.empty() ? "None detected" : values.controller_label;
-        full_row(1, "Controller:  < " + ctrl + " >");
+        full_row(1, "Controller:  < " + ctrl + " >", true);
     }
     y += 4 * s;
 
@@ -409,19 +710,18 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
         // K+M Passthrough info card
         rows_y_ = out.y + y;
         const int card_h = 6 * bar_h * s;
-        c.fill(pad * s, y, inner_w, card_h, kRowHighlight);
-        c.fill(pad * s, y, inner_w, frame, kFrame);
-        c.fill(pad * s, y + card_h - frame, inner_w, frame, kFrame);
-        c.text(text_x, y + 8 * s, s, "K+M Passthrough (PS2 USB HID)", kTitle);
-        c.text(text_x, y + 22 * s, s, "Keyboard and Mouse are passed directly to the PS2 USB ports.", kText);
-        c.text(text_x, y + 34 * s, s, "Configure controls inside the game.", kText);
-        c.text(text_x, y + 48 * s, s, "Press F1 at any time to release the mouse and open this menu.", kDim);
+        fill_rounded_rect(out, pad * s, y, inner_w, card_h, pill_r, th.row_hover);
+        stroke_rounded_rect(out, pad * s, y, inner_w, card_h, pill_r, 1, th.divider);
+        c.text(text_x, y + 8 * s, s, "K+M Passthrough (PS2 USB HID)", th.title);
+        c.text(text_x, y + 22 * s, s, "Keyboard and Mouse are passed directly to the PS2 USB ports.", th.text);
+        c.text(text_x, y + 34 * s, s, "Configure controls inside the game.", th.text);
+        c.text(text_x, y + 48 * s, s, "Press F1 at any time to release the mouse and open this menu.", th.dim);
         y += card_h;
     } else {
         // 2-column table header
-        c.text(text_x, y + 2 * s, s, "Action", kDim);
-        c.text(km_x_rel, y + 2 * s, s, "Keyboard/Mouse", kDim);
-        c.text(pad_x_rel, y + 2 * s, s, "Controller", kDim);
+        c.text(text_x, y + 2 * s, s, "Action", th.dim);
+        c.text(km_x_rel, y + 2 * s, s, "Keyboard/Mouse", th.dim);
+        c.text(pad_x_rel, y + 2 * s, s, "Controller", th.dim);
         y += bar_h * s;
         rows_y_ = out.y + y;
 
@@ -430,39 +730,41 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
             const int idx = h_rows + action;
             const Values::KeyRow &row = values.key_rows[action];
             const bool row_lit = !defaults_popup_ && idx == selected_;
-            if (row_lit) c.fill(pad * s, y, inner_w, bar_h * s, kRowHighlight);
+            if (row_lit) fill_rounded_rect(out, pad * s, y, inner_w, bar_h * s - 1, pill_r, th.row_hover);
 
             const bool cap_km = capturing() && capture_.row == action && capture_.column == CaptureColumn::KeyboardMouse;
             const bool cap_pad = capturing() && capture_.row == action && capture_.column == CaptureColumn::Controller;
             const bool lit_km = row_lit && active_col_ == CaptureColumn::KeyboardMouse;
             const bool lit_pad = row_lit && active_col_ == CaptureColumn::Controller;
 
-            c.text(text_x, y + 2 * s, s, fit_text(row.label, label_chars), row_lit ? kTitle : kText);
+            c.text(text_x, y + 2 * s, s, fit_text(row.label, label_chars), row_lit ? th.title : th.text);
 
             if (cap_km) {
-                c.fill(km_x_rel - 2 * s, y, km_w_px, bar_h * s, kCaptureBar);
+                fill_rounded_rect(out, km_x_rel - 2 * s, y, km_w_px, bar_h * s - 1, pill_r, th.capture_bg);
+                stroke_rounded_rect(out, km_x_rel - 2 * s, y, km_w_px, bar_h * s - 1, pill_r, 1, th.capture_border);
                 cap_x_ = out.x + km_x_rel - 2 * s;
                 cap_y_ = out.y + y;
                 cap_w_ = km_w_px;
                 cap_h_ = bar_h * s;
                 const std::string prompt = "Press input... (" + std::to_string(capture_.last_shown_sec) + ")";
-                c.text(km_x_rel, y + 2 * s, s, fit_text(prompt, km_chars), kText);
+                c.text(km_x_rel, y + 2 * s, s, fit_text(prompt, km_chars), th.capture_text);
             } else {
-                if (lit_km) c.fill(km_x_rel - 2 * s, y, km_w_px, bar_h * s, kBar);
-                c.text(km_x_rel, y + 2 * s, s, fit_text(row.keys, km_chars), lit_km ? kBarText : kText);
+                if (lit_km) draw_active_pill(out, km_x_rel - 2 * s, y, km_w_px, bar_h * s - 1, pill_r, accent_w, th);
+                c.text(km_x_rel, y + 2 * s, s, fit_text(row.keys, km_chars), lit_km ? th.pill_text : th.text);
             }
 
             if (cap_pad) {
-                c.fill(pad_x_rel - 2 * s, y, pad_w_px, bar_h * s, kCaptureBar);
+                fill_rounded_rect(out, pad_x_rel - 2 * s, y, pad_w_px, bar_h * s - 1, pill_r, th.capture_bg);
+                stroke_rounded_rect(out, pad_x_rel - 2 * s, y, pad_w_px, bar_h * s - 1, pill_r, 1, th.capture_border);
                 cap_x_ = out.x + pad_x_rel - 2 * s;
                 cap_y_ = out.y + y;
                 cap_w_ = pad_w_px;
                 cap_h_ = bar_h * s;
                 const std::string prompt = "Press input... (" + std::to_string(capture_.last_shown_sec) + ")";
-                c.text(pad_x_rel, y + 2 * s, s, fit_text(prompt, pad_chars), kText);
+                c.text(pad_x_rel, y + 2 * s, s, fit_text(prompt, pad_chars), th.capture_text);
             } else {
-                if (lit_pad) c.fill(pad_x_rel - 2 * s, y, pad_w_px, bar_h * s, kBar);
-                c.text(pad_x_rel, y + 2 * s, s, fit_text(row.pad, pad_chars), lit_pad ? kBarText : kText);
+                if (lit_pad) draw_active_pill(out, pad_x_rel - 2 * s, y, pad_w_px, bar_h * s - 1, pill_r, accent_w, th);
+                c.text(pad_x_rel, y + 2 * s, s, fit_text(row.pad, pad_chars), lit_pad ? th.pill_text : th.text);
             }
             y += bar_h * s;
         }
@@ -471,40 +773,36 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
     y += 4 * s;
     footer_y_ = out.y + y;
     if (input_mode_ != 2) {
-        full_row(h_rows + t_rows, "Restore Defaults");
-        full_row(h_rows + t_rows + 1, "Back");
+        full_row(h_rows + t_rows, "Restore Defaults", false);
+        full_row(h_rows + t_rows + 1, "Back", false);
     } else {
-        full_row(h_rows + t_rows, "Back");
+        full_row(h_rows + t_rows, "Back", false);
     }
 
     y += 5 * s;
-    c.fill(pad * s, y, inner_w, std::max(1, s / 2), kFrame);
+    draw_divider(out, pad * s, y, inner_w, 1, th.divider);
     y += 6 * s;
-    c.text(text_x, y, s, fit_text(values.key_note, kKeysPageChars), kTitle);
+    c.text(text_x, y, s, fit_text(values.key_note, kKeysPageChars), th.title);
     y += 12 * s;
-    c.text(text_x, y, s, fit_text(kHint, kKeysPageChars), kDim);
+    c.text(text_x, y, s, fit_text(kHint, kKeysPageChars), th.dim);
     y += 12 * s;
-    c.text(text_x, y, s, fit_text(kFixed, kKeysPageChars), kDim);
+    c.text(text_x, y, s, fit_text(kFixed, kKeysPageChars), th.dim);
 
-    // Centered modal confirmation popup for Restore Defaults
+    // Centered frosted modal confirmation popup for Restore Defaults
     popup_yes_x_ = popup_yes_y_ = popup_yes_w_ = popup_yes_h_ = 0;
     popup_cancel_x_ = popup_cancel_y_ = popup_cancel_w_ = popup_cancel_h_ = 0;
     if (defaults_popup_) {
-        c.fill(0, 0, out.width, out.height, kScrim);
+        fill_rounded_rect(out, 0, 0, out.width, out.height, outer_r, th.scrim);
         const std::string p_title = "Restore Defaults";
         const std::string p_body = "Restore default bindings for the current mode? Are you sure?";
         const int pw = std::min(out.width - 16 * s, static_cast<int>(p_body.size() + 6) * 6 * s);
         const int ph = 68 * s;
         const int px = (out.width - pw) / 2;
         const int py = (out.height - ph) / 2;
-        c.fill(px, py, pw, ph, kPopupBg);
-        c.fill(px, py, pw, frame, kTitle);
-        c.fill(px, py + ph - frame, pw, frame, kTitle);
-        c.fill(px, py, frame, ph, kTitle);
-        c.fill(px + pw - frame, py, frame, ph, kTitle);
+        draw_glass_panel(out, px, py, pw, ph, outer_r, 1, th.popup_top, th.popup_bot, th.popup_border, th.sheen);
 
-        c.text(px + 10 * s, py + 10 * s, s, p_title, kTitle);
-        c.text(px + 10 * s, py + 26 * s, s, fit_text(p_body, static_cast<std::size_t>(std::max(10, pw / (6 * s) - 3))), kText);
+        c.text(px + 10 * s, py + 10 * s, s, p_title, th.title);
+        c.text(px + 10 * s, py + 26 * s, s, fit_text(p_body, static_cast<std::size_t>(std::max(10, pw / (6 * s) - 3))), th.text);
 
         const int btn_w = 60 * s, btn_h = 14 * s, btn_gap = 16 * s;
         const int btn_y = py + ph - btn_h - 10 * s;
@@ -513,10 +811,13 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
 
         const bool yes_lit = defaults_popup_choice_ == 0;
         const bool cancel_lit = defaults_popup_choice_ == 1;
-        c.fill(yes_x, btn_y, btn_w, btn_h, yes_lit ? kBar : kRowHighlight);
-        c.text(yes_x + (btn_w - 3 * 6 * s) / 2, btn_y + 3 * s, s, "Yes", yes_lit ? kBarText : kText);
-        c.fill(cancel_x, btn_y, btn_w, btn_h, cancel_lit ? kBar : kRowHighlight);
-        c.text(cancel_x + (btn_w - 6 * 6 * s) / 2, btn_y + 3 * s, s, "Cancel", cancel_lit ? kBarText : kText);
+        if (yes_lit) draw_active_pill(out, yes_x, btn_y, btn_w, btn_h, pill_r, accent_w, th);
+        else fill_rounded_rect(out, yes_x, btn_y, btn_w, btn_h, pill_r, th.row_hover);
+        c.text(yes_x + (btn_w - 3 * 6 * s) / 2, btn_y + 3 * s, s, "Yes", yes_lit ? th.pill_text : th.text);
+
+        if (cancel_lit) draw_active_pill(out, cancel_x, btn_y, btn_w, btn_h, pill_r, accent_w, th);
+        else fill_rounded_rect(out, cancel_x, btn_y, btn_w, btn_h, pill_r, th.row_hover);
+        c.text(cancel_x + (btn_w - 6 * 6 * s) / 2, btn_y + 3 * s, s, "Cancel", cancel_lit ? th.pill_text : th.text);
 
         popup_yes_x_ = out.x + yes_x;
         popup_yes_y_ = out.y + btn_y;
@@ -531,6 +832,7 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
 
 void Menu::draw_trophies(int window_width, int window_height, const Values &values, Picture &out) {
     static const std::string kHint = "Up / Down: scroll     Esc / Circle: back";
+    const ThemePalette &th = palette_for(values.menu_theme);
     const std::string title_text = values.trophies_available
         ? "Trophies (" + std::to_string(values.trophies_unlocked) + "/" + std::to_string(values.trophies_total) + ") - the game waits"
         : "Trophies: none - the game waits";
@@ -540,61 +842,85 @@ void Menu::draw_trophies(int window_width, int window_height, const Values &valu
     keys_shown_ = shown;
     const int pad = 8, bar_h = 12, bar_pad = 5;
     const int units_w = 2 * pad + 2 * bar_pad + kKeysPageChars * 6;
-    const int units_h = pad + 8 + 12 + std::max(1, shown) * bar_h + 3 + bar_h + 11 + 8 + pad;
+    const int units_h = pad + 8 + 16 + std::max(1, shown) * bar_h + 3 + bar_h + 11 + 8 + pad;
     const int s = std::clamp(std::min(window_height * 4 / 5 / units_h, window_width * 23 / 25 / units_w), 1, 6);
     out.width = units_w * s;
     out.height = units_h * s;
     out.x = std::max(0, (window_width - out.width) / 2);
     out.y = std::max(0, (window_height - out.height) / 2);
-    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, kPanel);
+    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, 0u);
     Canvas c{out};
-    const int frame = std::max(1, s / 2);
-    c.fill(0, 0, out.width, frame, kFrame);
-    c.fill(0, out.height - frame, out.width, frame, kFrame);
-    c.fill(0, 0, frame, out.height, kFrame);
-    c.fill(out.width - frame, 0, frame, out.height, kFrame);
+
+    const int outer_r = std::min(12, std::max(4, 6 * s));
+    const int pill_r = std::min(7, std::max(3, 3 * s));
+    const int accent_w = std::max(2, std::min(4, 2 * s));
+    draw_glass_panel(out, 0, 0, out.width, out.height, outer_r, 1, th.panel_top, th.panel_bot, th.border, th.sheen);
+
     const auto fit_text = [](const std::string &t, std::size_t max) { return t.size() <= max ? t : t.substr(0, max - 3) + "..."; };
     const int text_x = (pad + bar_pad) * s, inner_w = out.width - 2 * pad * s;
     int y = pad * s;
-    c.text(text_x, y, s, title_text, kTitle);
+    c.text(text_x, y, s, title_text, th.title);
     if (n > shown) {
         const std::string where = std::to_string(top_ + 1) + "-" + std::to_string(top_ + shown) + " of " + std::to_string(n);
-        c.text(out.width - text_x - static_cast<int>(where.size()) * 6 * s + s, y, s, where, kDim);
+        c.text(out.width - text_x - static_cast<int>(where.size()) * 6 * s + s, y, s, where, th.dim);
     }
-    y += 8 * s + 6 * s;
-    c.fill(pad * s, y, inner_w, std::max(1, s / 2), kFrame);
-    y += 6 * s;
+    y += 8 * s + 4 * s;
+    // Compact progress bar (unlocked / total)
+    const int prog_h = std::max(3, 3 * s);
+    fill_rounded_rect(out, pad * s, y, inner_w, prog_h, prog_h / 2, th.prog_track);
+    if (values.trophies_total > 0 && values.trophies_unlocked > 0) {
+        const int fill_w = std::clamp(inner_w * values.trophies_unlocked / values.trophies_total, prog_h, inner_w);
+        fill_rounded_rect(out, pad * s, y, fill_w, prog_h, prog_h / 2, th.prog_fill);
+    }
+    y += prog_h + 5 * s;
+    draw_divider(out, pad * s, y, inner_w, 1, th.divider);
+    y += 4 * s;
+
     entry_x_ = out.x + pad * s;
     entry_w_ = inner_w;
     entry_h_ = bar_h * s;
     rows_y_ = out.y + y;
     if (n == 0) {
-        c.text(text_x, y + 2 * s, s, "No trophies loaded for this game.", kDim);
+        c.text(text_x, y + 2 * s, s, "No trophies loaded for this game.", th.dim);
         y += bar_h * s;
     } else {
         for (int r = 0; r < shown; ++r) {
             const int index = top_ + r;
             const Values::TrophyRow &row = values.trophy_rows[index];
             const bool lit = index == selected_;
-            if (lit) c.fill(pad * s, y, inner_w, bar_h * s, kBar);
-            std::string line = row.unlocked ? "[X] " : "[ ] ";
-            if (!row.badge.empty()) line += row.badge + " ";
-            line += row.title;
+            if (lit) draw_active_pill(out, pad * s, y, inner_w, bar_h * s - 1, pill_r, accent_w, th);
+
+            int cx = text_x;
+            const std::uint32_t color = lit ? th.pill_text : (row.unlocked ? th.text : th.dim);
+            const std::string mark = row.unlocked ? "[X] " : "[ ] ";
+            c.text(cx, y + 2 * s, s, mark, color);
+            cx += static_cast<int>(mark.size()) * 6 * s;
+
+            if (!row.badge.empty()) {
+                const int bw = static_cast<int>(row.badge.size()) * 6 * s + 2 * s;
+                const int bh = std::min(bar_h * s - 2, 8 * s + 2 * s);
+                const int by = y + (bar_h * s - bh) / 2;
+                fill_rounded_rect(out, cx - s, by, bw, bh, std::max(2, 2 * s), trophy_badge_color(row.badge));
+                c.text(cx, by + (bh - 8 * s) / 2, s, row.badge, rgba(16, 18, 24, 255));
+                cx += bw + 3 * s;
+            }
+
+            std::string line = row.title;
             if (!row.desc.empty()) line += " - " + row.desc;
-            const std::uint32_t color = lit ? kBarText : (row.unlocked ? kText : kDim);
-            c.text(text_x, y + 2 * s, s, fit_text(line, kKeysPageChars), color);
+            const std::size_t rem_chars = static_cast<std::size_t>(std::max(8, (out.width - pad * s - cx) / (6 * s)));
+            c.text(cx, y + 2 * s, s, fit_text(line, rem_chars), color);
             y += bar_h * s;
         }
     }
     y += 3 * s;
     footer_y_ = out.y + y;
     const bool back_lit = selected_ == n;
-    if (back_lit) c.fill(pad * s, y, inner_w, bar_h * s, kBar);
-    c.text(text_x, y + 2 * s, s, "Back", back_lit ? kBarText : kText);
+    if (back_lit) draw_active_pill(out, pad * s, y, inner_w, bar_h * s - 1, pill_r, accent_w, th);
+    c.text(text_x, y + 2 * s, s, "Back", back_lit ? th.pill_text : th.text);
     y += bar_h * s + 5 * s;
-    c.fill(pad * s, y, inner_w, std::max(1, s / 2), kFrame);
+    draw_divider(out, pad * s, y, inner_w, 1, th.divider);
     y += 6 * s;
-    c.text(text_x, y, s, kHint, kDim);
+    c.text(text_x, y, s, kHint, th.dim);
 
     if (trophy_popup_open_ && trophy_popup_index_ >= 0 && trophy_popup_index_ < n) {
         const Values::TrophyRow &row = values.trophy_rows[trophy_popup_index_];
@@ -608,13 +934,7 @@ void Menu::draw_trophies(int window_width, int window_height, const Values &valu
         else if (row.badge == "[P]") grade_label = "PLATINUM";
         const std::string status_label = row.unlocked ? "UNLOCKED" : "LOCKED";
 
-        // Dim backdrop over the trophy list
-        for (std::uint32_t &px : out.rgba) {
-            const std::uint32_t r = (px & 0xFFu) / 2u;
-            const std::uint32_t g = ((px >> 8) & 0xFFu) / 2u;
-            const std::uint32_t b = ((px >> 16) & 0xFFu) / 2u;
-            px = r | (g << 8) | (b << 16) | (px & 0xFF000000u);
-        }
+        fill_rounded_rect(out, 0, 0, out.width, out.height, outer_r, th.scrim);
 
         const int pw = std::min(out.width - 2 * pad * s, std::max(280, out.width * 4 / 5));
         const int ppad = 8 * s;
@@ -654,56 +974,36 @@ void Menu::draw_trophies(int window_width, int window_height, const Values &valu
         const int px0 = (out.width - pw) / 2;
         const int py0 = (out.height - ph) / 2;
 
-        c.fill(px0, py0, pw, ph, kPanel);
-        c.fill(px0, py0, pw, frame, kFrame);
-        c.fill(px0, py0 + ph - frame, pw, frame, kFrame);
-        c.fill(px0, py0, frame, ph, kFrame);
-        c.fill(px0 + pw - frame, py0, frame, ph, kFrame);
+        draw_glass_panel(out, px0, py0, pw, ph, outer_r, 1, th.popup_top, th.popup_bot, th.popup_border, th.sheen);
 
         const int ix = px0 + ppad;
         const int iy = py0 + ppad;
         std::vector<std::uint32_t> icon_rgba;
         if (trophy_toast::load_icon_rgba(row.id, !row.unlocked, static_cast<std::uint32_t>(icon_sz), icon_rgba)) {
             for (int dy = 0; dy < icon_sz; ++dy) {
-                const int ry = iy + dy;
-                if (ry < 0 || ry >= out.height) continue;
                 for (int dx = 0; dx < icon_sz; ++dx) {
-                    const int rx = ix + dx;
-                    if (rx < 0 || rx >= out.width) continue;
-                    const std::uint32_t src = icon_rgba[static_cast<std::size_t>(dy) * icon_sz + dx];
-                    const std::uint32_t sa = (src >> 24) & 0xFFu;
-                    if (sa == 0) continue;
-                    std::uint32_t &dst = out.rgba[static_cast<std::size_t>(ry) * out.width + rx];
-                    if (sa == 255) {
-                        dst = src;
-                    } else {
-                        const std::uint32_t inv = 255u - sa;
-                        const std::uint32_t r = ((src & 0xFFu) * sa + (dst & 0xFFu) * inv + 127u) / 255u;
-                        const std::uint32_t g = (((src >> 8) & 0xFFu) * sa + ((dst >> 8) & 0xFFu) * inv + 127u) / 255u;
-                        const std::uint32_t b = (((src >> 16) & 0xFFu) * sa + ((dst >> 16) & 0xFFu) * inv + 127u) / 255u;
-                        dst = r | (g << 8) | (b << 16) | 0xFF000000u;
-                    }
+                    blend_pixel(out, ix + dx, iy + dy, icon_rgba[static_cast<std::size_t>(dy) * icon_sz + dx]);
                 }
             }
         } else {
-            c.fill(ix, iy, icon_sz, icon_sz, 0xFF282E3Au);
-            c.text(ix + icon_sz / 2 - 3 * s, iy + icon_sz / 2 - 4 * s, s, "?", kDim);
+            fill_rounded_rect(out, ix, iy, icon_sz, icon_sz, pill_r, th.row_hover);
+            c.text(ix + icon_sz / 2 - 3 * s, iy + icon_sz / 2 - 4 * s, s, "?", th.dim);
         }
 
         const int tx = px0 + text_left;
         int ty = py0 + ppad;
-        c.text(tx, ty, s, p_title, row.unlocked ? kTitle : kText);
+        c.text(tx, ty, s, p_title, row.unlocked ? th.title : th.text);
         ty += line_h;
         std::string meta = status_label;
         if (!grade_label.empty()) meta = grade_label + "  |  " + status_label;
-        c.text(tx, ty, s, meta, row.unlocked ? kTitle : kDim);
+        c.text(tx, ty, s, meta, row.unlocked ? th.title : th.dim);
         ty += line_h + 4 * s;
         for (const auto &dl : desc_lines) {
             if (ty + 8 * s > py0 + ph - ppad - 10 * s) break;
-            c.text(tx, ty, s, dl, kText);
+            c.text(tx, ty, s, dl, th.text);
             ty += line_h;
         }
-        c.text(px0 + ppad, py0 + ph - ppad - 8 * s, s, "Enter / Esc / Circle / Click: close", kDim);
+        c.text(px0 + ppad, py0 + ph - ppad - 8 * s, s, "Enter / Esc / Circle / Click: close", th.dim);
     }
 }
 
@@ -716,15 +1016,16 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
         draw_trophies(window_width, window_height, values, out);
         return;
     }
+    const ThemePalette &th = palette_for(values.menu_theme);
     static const std::string kTitleText = "Quick menu - the game waits", kHint = "Enter / Cross: OK     F1 / Esc / Circle: back";
     std::string lines[kEntries];
     std::size_t chars = std::max(kTitleText.size(), kHint.size());
     for (int i = 0; i < kEntries; ++i) {
         lines[i] = entry_text(i, values, quit_armed_);
-        chars = std::max(chars, lines[i].size() + 5);  // room for the dim key at the right end
+        chars = std::max(chars, lines[i].size() + 7);  // room for the keycap badge at the right end
     }
     // everything in font pixels first; one font pixel is `s` window pixels, as big as fits in about 80 % of the window
-    const int pad = 8, bar_h = 14, bar_pad = 5;
+    const int pad = 8, bar_h = 13, bar_pad = 6;
     const int units_w = 2 * pad + 2 * bar_pad + static_cast<int>(chars) * 6;
     const int units_h = pad + 8 + 12 + kEntries * bar_h + 11 + 8 + pad;
     const int s = std::clamp(std::min(window_height * 4 / 5 / units_h, window_width * 23 / 25 / units_w), 1, 6);
@@ -732,17 +1033,18 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
     out.height = units_h * s;
     out.x = std::max(0, (window_width - out.width) / 2);
     out.y = std::max(0, (window_height - out.height) / 2);
-    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, kPanel);
+    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, 0u);
     Canvas c{out};
-    const int frame = std::max(1, s / 2);
-    c.fill(0, 0, out.width, frame, kFrame);
-    c.fill(0, out.height - frame, out.width, frame, kFrame);
-    c.fill(0, 0, frame, out.height, kFrame);
-    c.fill(out.width - frame, 0, frame, out.height, kFrame);
+
+    const int outer_r = std::min(12, std::max(4, 6 * s));
+    const int pill_r = std::min(7, std::max(3, 3 * s));
+    const int accent_w = std::max(2, std::min(4, 2 * s));
+    draw_glass_panel(out, 0, 0, out.width, out.height, outer_r, 1, th.panel_top, th.panel_bot, th.border, th.sheen);
+
     int y = pad * s;
-    c.text((pad + bar_pad) * s, y, s, kTitleText, kTitle);
+    c.text((pad + bar_pad) * s, y, s, kTitleText, th.title);
     y += 8 * s + 6 * s;
-    c.fill(pad * s, y, out.width - 2 * pad * s, std::max(1, s / 2), kFrame);
+    draw_divider(out, pad * s, y, out.width - 2 * pad * s, 1, th.divider);
     y += 6 * s;
     entry_x_ = out.x + pad * s;
     entry_y_ = out.y + y;
@@ -750,34 +1052,33 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
     entry_h_ = bar_h * s;
     for (int i = 0; i < kEntries; ++i) {
         const bool lit = i == selected_;
-        if (lit) c.fill(pad * s, y, out.width - 2 * pad * s, bar_h * s, kBar);
-        c.text((pad + bar_pad) * s, y + 3 * s, s, lines[i], lit ? kBarText : kText);
-        const std::string key = kKeys[i];
-        c.text(out.width - (pad + bar_pad) * s - static_cast<int>(key.size()) * 6 * s + s, y + 3 * s, s, key, lit ? kBarDim : kDim);
+        if (lit) draw_active_pill(out, pad * s, y, out.width - 2 * pad * s, bar_h * s - 1, pill_r, accent_w, th);
+        c.text((pad + bar_pad) * s, y + (bar_h * s - 8 * s) / 2, s, lines[i], lit ? th.pill_text : th.text);
+        if (kKeys[i][0] != '\0') {
+            draw_keycap(out, c, out.width - (pad + bar_pad - 1) * s, y, bar_h * s - 1, s, kKeys[i], lit, th);
+        }
         y += bar_h * s;
     }
     y += 5 * s;
-    c.fill(pad * s, y, out.width - 2 * pad * s, std::max(1, s / 2), kFrame);
+    draw_divider(out, pad * s, y, out.width - 2 * pad * s, 1, th.divider);
     y += 6 * s;
-    c.text((pad + bar_pad) * s, y, s, kHint, kDim);
+    c.text((pad + bar_pad) * s, y, s, kHint, th.dim);
 }
 
 void Menu::draw_note(int window_width, int window_height, const std::string &text, Picture &out) {
-    const int pad = 5;
-    const int units_w = 2 * pad + static_cast<int>(text.size()) * 6, units_h = 2 * pad + 8;
+    const ThemePalette &th = palette_for(0);
+    const int pad_x = 8, pad_y = 5;
+    const int units_w = 2 * pad_x + static_cast<int>(text.size()) * 6, units_h = 2 * pad_y + 8;
     const int s = std::clamp(std::min(window_height / 240, window_width * 9 / 10 / units_w), 1, 6);
     out.width = units_w * s;
     out.height = units_h * s;
     out.x = std::max(0, (window_width - out.width) / 2);
     out.y = std::max(0, window_height / 20);
-    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, kPanel);
+    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, 0u);
     Canvas c{out};
-    const int frame = std::max(1, s / 2);
-    c.fill(0, 0, out.width, frame, kFrame);
-    c.fill(0, out.height - frame, out.width, frame, kFrame);
-    c.fill(0, 0, frame, out.height, kFrame);
-    c.fill(out.width - frame, 0, frame, out.height, kFrame);
-    c.text(pad * s, pad * s, s, text, kTitle);
+    const int r = std::min(10, std::max(4, out.height / 2));
+    draw_glass_panel(out, 0, 0, out.width, out.height, r, 1, th.panel_top, th.panel_bot, th.border, th.sheen);
+    c.text(pad_x * s, pad_y * s, s, text, th.title);
 }
 
 }  // namespace quickmenu

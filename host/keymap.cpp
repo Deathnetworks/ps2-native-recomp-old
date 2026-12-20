@@ -182,6 +182,24 @@ const char *bilinear_word(int mode) {
 }
 std::string with_bilinear(const std::string &file_text, int mode) { return with_line(file_text, "bilinear", std::string("bilinear = ") + bilinear_word(mode)); }
 
+const char *menu_theme_word(int theme) {
+    static const char *const kWords[kMenuThemeCount] = {
+        "dark", "light", "blue", "green", "red", "purple", "ps2", "ps3", "ps4", "xbox", "steam"
+    };
+    return kWords[theme < 0 || theme >= kMenuThemeCount ? 0 : theme];
+}
+
+const char *menu_theme_name(int theme) {
+    static const char *const kNames[kMenuThemeCount] = {
+        "Dark", "Light", "Blue", "Green", "Red", "Purple", "PS2", "PS3", "PS4", "Xbox", "Steam"
+    };
+    return kNames[theme < 0 || theme >= kMenuThemeCount ? 0 : theme];
+}
+
+std::string with_menu_theme(const std::string &file_text, int theme) {
+    return with_line(file_text, "menutheme", std::string("menu_theme = ") + menu_theme_word(theme));
+}
+
 const char *input_mode_word(InputMode mode) {
     switch (mode) {
     case InputMode::Controller: return "controller";
@@ -514,6 +532,15 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
             else if (v == "smooth" || v == "on" || v == "1") config.bilinear = 1;
             else if (v == "sharp" || v == "2") config.bilinear = 2;
             else bad("bilinear is off, smooth or sharp, ignored");
+            continue;
+        }
+        if (name == "menutheme") {
+            const std::string v = squash(value);
+            int found = -1;
+            for (int i = 0; i < kMenuThemeCount; ++i)
+                if (v == squash(menu_theme_word(i)) || v == std::to_string(i)) found = i;
+            if (found < 0) bad("menu_theme is dark, light, blue, green, red, purple, ps2, ps3, ps4, xbox or steam, ignored");
+            else config.menu_theme = found;
             continue;
         }
         if (name == "inputmode") {
