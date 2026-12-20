@@ -142,6 +142,7 @@ public:
     bool quit_armed() const { return quit_armed_; }
     bool select_at(int x, int y);
     int click_delta(int x, int y) const;       // -1 when clicking the '<' bracket of an option row, else +1
+    int footer_pill_hit(int x, int y) const;   // 1 = Select/Assign, 2 = Back/Close, 0 = miss
     void set_tex_pack_usable(bool usable) { tex_pack_usable_ = usable; }  // left/right on the texture pack row switch it only when a pack is in use
     // --- the controls/keys page (Change keys): input mode, controller selector, 2-column table, 3s capture, defaults popup ---
     bool on_keys_page() const { return page_ == Page::keys; }
@@ -202,6 +203,8 @@ private:
     int main_row_y_[17] = {};
     int main_val_x_[17] = {}, main_val_w_[17] = {};
     int header_val_x_[2] = {}, header_val_w_[2] = {};
+    int pill1_x_ = 0, pill1_y_ = 0, pill1_w_ = 0, pill1_h_ = 0;
+    int pill2_x_ = 0, pill2_y_ = 0, pill2_w_ = 0, pill2_h_ = 0;
 };
 
 }  // namespace quickmenu

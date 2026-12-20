@@ -1621,11 +1621,16 @@ bool menu_event(const SDL_Event &e) {
         if ((e.motion.xrel || e.motion.yrel) && menu_pointer_select()) menu_paint();  // only a pointer that moved (not one that the window moved under)
         return true;
     case SDL_MOUSEBUTTONDOWN:
-        if (e.button.button == SDL_BUTTON_LEFT && menu_pointer_select()) {
+        if (e.button.button == SDL_BUTTON_LEFT) {
             int px = 0, py = 0;
             menu_pointer_pixels(px, py);
-            const int delta = g_menu.click_delta(px, py);
-            menu_command(g_menu.choose(), delta);
+            const int pill = g_menu.footer_pill_hit(px, py);
+            if (pill == 2) { back("the footer Back/Close button"); return true; }
+            if (pill == 1) { menu_command(g_menu.choose(), 1); return true; }
+            if (menu_pointer_select()) {
+                const int delta = g_menu.click_delta(px, py);
+                menu_command(g_menu.choose(), delta);
+            }
         }
         else if (e.button.button == SDL_BUTTON_RIGHT) back("the right mouse button");
         return true;
