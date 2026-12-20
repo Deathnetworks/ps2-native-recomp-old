@@ -139,6 +139,91 @@ void test_menu_themes() {
     check(bad.menu_theme == 0, "invalid menu_theme keeps default");
 }
 
+bool has_visible_pixel(const quickmenu::Picture &pic) {
+    for (std::uint32_t px : pic.rgba) {
+        if ((px >> 24) != 0) return true;
+    }
+    return false;
+}
+
+void test_menu_themes_all_pages() {
+    const auto def = keymap::defaults();
+    for (int t = 0; t < keymap::kMenuThemeCount; ++t) {
+        quickmenu::Values v;
+        v.look = "Sharp + smooth edges";
+        v.scale_now = v.scale_next = 2;
+        v.sharp_now = v.sharp_next = 1;
+        v.deinterlace = 0;
+        v.bilinear = 1;
+        v.widescreen = true;
+        v.menu_theme = t;
+        v.menu_theme_name = keymap::menu_theme_name(t);
+        v.trophies_available = true;
+        v.trophies_unlocked = 1;
+        v.trophies_total = 3;
+        v.trophy_rows = {
+            {1, "B", "First Steps", "Complete the prologue.", true, false},
+            {2, "S", "Hidden Vault", "Discover the secret room.", false, false},
+            {3, "P", "Legend", "Unlock every trophy.", false, false},
+        };
+        v.input_mode = 1;
+        v.input_mode_name = "Controller";
+        v.controller_label = "DualSense Wireless Controller (1/1)";
+        for (int a = 0; a < keymap::kChangeableCount; ++a) {
+            v.key_rows.push_back({
+                keymap::action_label(a),
+                keymap::keys_text(def, a),
+                keymap::pad_bind_name(def.pad_inputs[a])
+            });
+        }
+
+        // Main page
+        {
+            quickmenu::Menu m;
+            m.open();
+            quickmenu::Picture pic;
+            m.draw(960, 720, v, pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "main page renders visible pixels");
+        }
+
+        // Keys (Change Keys) page
+        {
+            quickmenu::Menu m;
+            m.open();
+            m.set_key_rows(static_cast<int>(v.key_rows.size()));
+            m.set_input_mode(v.input_mode);
+            for (int i = 0; i < 20; ++i) {
+                if (m.choose() == quickmenu::Command::change_keys) break;
+                m.move(1);
+            }
+            quickmenu::Picture pic;
+            m.draw(960, 720, v, pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "keys page renders visible pixels");
+        }
+
+        // Trophies page
+        {
+            quickmenu::Menu m;
+            m.open();
+            m.set_trophy_rows(static_cast<int>(v.trophy_rows.size()));
+            for (int i = 0; i < 20; ++i) {
+                if (m.choose() == quickmenu::Command::trophies) break;
+                m.move(1);
+            }
+            quickmenu::Picture pic;
+            m.draw(960, 720, v, pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "trophies page renders visible pixels");
+        }
+
+        // draw_note
+        {
+            quickmenu::Picture pic;
+            quickmenu::Menu::draw_note(960, 720, "Theme test note", pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "draw_note renders visible pixels");
+        }
+    }
+}
+
 void write_raw_rgba(const std::string &path, const quickmenu::Picture &pic) {
     std::ofstream f(path, std::ios::binary);
     if (!f) return;
@@ -225,6 +310,7 @@ int main(int argc, char **argv) {
     test_runtime_deinterlace_clamping();
     test_quickmenu_rows();
     test_menu_themes();
+    test_menu_themes_all_pages();
     std::printf("video filter test: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

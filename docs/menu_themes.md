@@ -8,7 +8,7 @@ Select **`Menu theme`** in the Quick Menu (with **Left** / **Right** or **Enter*
 
 | Index | `keys.ini` value | Display Name | Style |
 | :---: | :--- | :--- | :--- |
-| `0` | `dark` | **Dark** | Default PlayStation Glass dark slate with electric blue accent |
+| `0` | `dark` | **Dark** | Default PlayStation Glass dark slate with electric blue & gold accent |
 | `1` | `light` | **Light** | High-contrast frosted light glass with deep navy typography |
 | `2` | `blue` | **Blue** | Deep sapphire glass with cyan-blue highlights |
 | `3` | `green` | **Green** | Forest emerald glass with vibrant green accents |
@@ -37,17 +37,108 @@ All screenshots below are rendered pixel-exact from `quickmenu::Menu::draw()` at
 ### Dark (Default) — Main Quick Menu
 ![Dark Theme — Main Quick Menu](images/themes/01-theme-dark-main.png)
 
-### Dark (Default) — Change Keys (2-Column Binding Table)
+### Dark (Default) — Change Keys (3-Column Binding Table)
 ![Dark Theme — Change Keys](images/themes/02-theme-dark-controls.png)
 
+### Dark (Default) — Trophies (Split-Pane with Metallic Cup Badges)
+![Dark Theme — Trophies](images/themes/03-theme-dark-trophies.png)
+
 ### Light — Main Quick Menu
-![Light Theme — Main Quick Menu](images/themes/03-theme-light-main.png)
+![Light Theme — Main Quick Menu](images/themes/04-theme-light-main.png)
 
 ### PS2 Heritage — Main Quick Menu
-![PS2 Theme — Main Quick Menu](images/themes/04-theme-ps2-main.png)
+![PS2 Theme — Main Quick Menu](images/themes/05-theme-ps2-main.png)
 
 ### Xbox — Main Quick Menu
-![Xbox Theme — Main Quick Menu](images/themes/05-theme-xbox-main.png)
+![Xbox Theme — Main Quick Menu](images/themes/06-theme-xbox-main.png)
 
-### Steam — Main Quick Menu
-![Steam Theme — Main Quick Menu](images/themes/06-theme-steam-main.png)
+---
+
+## Tutorial: Creating Your Own Theme
+
+Themes are defined statically in C++ as entries in the `kThemes` array inside `host/quickmenu.cpp`. Every colour uses `rgba(r, g, b, a)` with channel values from `0` to `255` (`a = 0` is fully transparent, `a = 255` is opaque).
+
+### `ThemePalette` Fields
+
+`ThemePalette` (`host/quickmenu.cpp:42-51`) contains **29** RGBA fields:
+
+| Group | Field | Purpose |
+| :--- | :--- | :--- |
+| **Panel & Chrome** | `panel_top` | Top colour of the main menu glass gradient |
+| | `panel_bot` | Bottom colour of the main menu glass gradient |
+| | `border` | Outer border stroke around the main panel and footer pill |
+| | `sheen` | Subtle top-edge glass highlight strip |
+| | `divider` | Horizontal separator lines between grouped rows |
+| **Typography** | `title` | Menu title and section header text |
+| | `text` | Primary row labels and body text |
+| | `dim` | Secondary labels, locked trophy descriptions, muted hints |
+| **Active Pill** | `pill_bg_l` | Left colour of the selected row's horizontal gradient |
+| | `pill_bg_r` | Right colour of the selected row's horizontal gradient |
+| | `pill_border_l` | Left border accent of the selected row pill |
+| | `pill_border_r` | Right border accent of the selected row pill |
+| | `pill_text` | Primary text inside the selected row pill |
+| | `pill_dim` | Secondary/value text inside the selected row pill |
+| **Cards & Sub-panes** | `card_bg` | Background fill for inner cards (e.g., Trophy detail pane) |
+| | `card_border` | Border stroke around inner cards |
+| **Keycaps** | `keycap_bg` | Background of shortcut keycap badges (`F1`, `Esc`, etc.) |
+| | `keycap_border` | Border stroke of keycap badges |
+| | `keycap_text` | Text inside keycap badges |
+| **Capture State** | `capture_bg` | Background of the active "Press input..." countdown pill |
+| | `capture_border` | Border stroke of the countdown pill |
+| | `capture_text` | Text inside the countdown pill |
+| **Modals & Scrim** | `scrim` | Full-screen translucent overlay behind confirmation popups |
+| | `popup_top` | Top colour of the modal popup gradient |
+| | `popup_bot` | Bottom colour of the modal popup gradient |
+| | `popup_border` | Outer border stroke of modal popups |
+| **Progress Bar** | `prog_track` | Unfilled track background of the Trophy progress bar |
+| | `prog_fill_l` | Left colour of the filled progress gradient |
+| | `prog_fill_r` | Right colour of the filled progress gradient |
+
+### Step-by-Step Checklist
+
+Suppose you want to add a new theme called **Cyberpunk** (`keys.ini` word `"cyberpunk"`, index `11`).
+
+#### 1. Increment `kMenuThemeCount` in `host/keymap.hpp`
+
+```cpp
+// the quick menu's colour theme (dark, light, ..., steam, cyberpunk)
+constexpr int kMenuThemeCount = 12;
+```
+
+#### 2. Register the `keys.ini` word and display name in `host/keymap.cpp`
+
+Add `"cyberpunk"` to the theme word table, `"Cyberpunk"` to the display name table, and ensure `menu_theme_word()`, `menu_theme_name()`, and `parse()` all clamp/index up to `kMenuThemeCount - 1`.
+
+#### 3. Add the palette to `host/quickmenu.cpp`
+
+Change `constexpr ThemePalette kThemes[11]` to `constexpr ThemePalette kThemes[12]`, append your starter palette (below), and update the `std::clamp(theme, 0, 10)` call in `palette(int theme)` to `std::clamp(theme, 0, 11)`.
+
+Copy-paste starter palette (dark slate with neon magenta/cyan accents):
+
+```cpp
+    // 11: Cyberpunk
+    {rgba(18, 12, 28, 236), rgba(10, 6, 18, 244), rgba(220, 64, 180, 165), rgba(110, 240, 255, 68), rgba(96, 48, 124, 110),
+     rgba(255, 246, 255, 255), rgba(232, 224, 246, 255), rgba(160, 144, 184, 255),
+     rgba(196, 36, 148, 190), rgba(24, 120, 168, 180), rgba(255, 96, 212, 240), rgba(72, 236, 255, 240), rgba(255, 255, 255, 255), rgba(232, 216, 248, 255),
+     rgba(24, 16, 38, 215), rgba(120, 64, 152, 150),
+     rgba(36, 22, 54, 232), rgba(132, 72, 172, 185), rgba(226, 212, 248, 255),
+     rgba(168, 72, 28, 215), rgba(252, 168, 68, 245), rgba(255, 240, 204, 255),
+     rgba(6, 2, 12, 186), rgba(24, 14, 38, 248), rgba(12, 8, 22, 252), rgba(220, 72, 184, 220),
+     rgba(32, 20, 48, 232), rgba(255, 72, 196, 255), rgba(68, 236, 255, 255)},
+```
+
+#### 4. Update `tests/video_filter_test.cpp`
+
+Add `"cyberpunk"` to the `expected_words` array inside `test_menu_themes()` and update the array length to match `keymap::kMenuThemeCount`.
+
+### Building & Verifying
+
+From the repository root in PowerShell (with the portable toolchain on `PATH`):
+
+```powershell
+$env:PATH = "H:\DeepSeekWorkspace\PS2-native-recomp\repo\tools\portable\llvm-mingw\bin;H:\DeepSeekWorkspace\PS2-native-recomp\repo\tools\portable\cmake\bin;H:\DeepSeekWorkspace\PS2-native-recomp\repo\tools\portable\ninja;$env:PATH"
+cmake --build build/native-Deus-Ex-The-Conspiracy --target ps2videofiltertest
+.\build\native-Deus-Ex-The-Conspiracy\ps2videofiltertest.exe
+```
+
+If all checks pass, `ps2videofiltertest.exe` prints `0 failed` and exits with `0`. You can also pass `--dump-themes <out_dir>` to inspect raw RGBA renders of the menu.
