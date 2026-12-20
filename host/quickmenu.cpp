@@ -737,13 +737,8 @@ void Menu::fit() {
 }
 
 bool Menu::back() {
-    if (page_ == Page::trophies && trophy_popup_open_) {
-        trophy_popup_open_ = false;
-        trophy_popup_index_ = -1;
-        return true;
-    }
     if (page_ == Page::keys && defaults_popup_) { defaults_popup_cancel(); return true; }
-    if (page_ != Page::keys && page_ != Page::trophies) return false;
+    if (page_ != Page::keys && page_ != Page::show_keys && page_ != Page::trophies) return false;
     page_ = Page::main;
     selected_ = main_selected_;
     stop_capture();
@@ -784,7 +779,7 @@ void Menu::open() {
 }
 
 void Menu::move(int delta) {
-    if (page_ == Page::trophies && trophy_popup_open_) return;
+    if (page_ == Page::show_keys) return;
     if (defaults_popup_) { defaults_popup_choice_ = (defaults_popup_choice_ + (delta != 0 ? 1 : 0)) % 2; return; }
     quit_armed_ = false;
     const int n = count();
@@ -794,9 +789,13 @@ void Menu::move(int delta) {
 }
 
 Command Menu::choose() {
+    if (page_ == Page::show_keys) {
+        back();
+        return Command::none;
+    }
     if (page_ == Page::trophies) {
-        if (trophy_popup_open_) { trophy_popup_open_ = false; trophy_popup_index_ = -1; return Command::none; }
-        if (selected_ < trophy_rows_) { trophy_popup_open_ = true; trophy_popup_index_ = selected_; return Command::none; }
+        // Right-hand split pane already shows the selected trophy's full details live.
+        if (selected_ < trophy_rows_) return Command::none;
         back();
         return Command::none;
     }
@@ -823,6 +822,13 @@ Command Menu::choose() {
         stop_capture();
         defaults_popup_ = false;
         return Command::change_keys;
+    }
+    if (c == Command::keys) {
+        main_selected_ = selected_;
+        page_ = Page::show_keys;
+        selected_ = 0;
+        top_ = 0;
+        return Command::none;
     }
     if (c == Command::trophies) {
         main_selected_ = selected_;
@@ -860,8 +866,8 @@ Command Menu::side(int delta) {
 }
 
 bool Menu::select_at(int x, int y) {
+    if (page_ == Page::show_keys) return false;
     if (page_ == Page::trophies) {
-        if (trophy_popup_open_) return false;
         const int lx = x - entry_x_;
         if (lx < 0 || lx >= entry_w_) return false;
         if (y >= rows_y_ && y < rows_y_ + keys_shown_ * entry_h_) {
@@ -893,21 +899,32 @@ bool Menu::select_at(int x, int y) {
                 return true;
             }
         }
-        const int f = footer_rows();
-        if (y >= footer_y_ && y < footer_y_ + f * entry_h_) {
-            selected_ = h + t + (y - footer_y_) / entry_h_;
+        if (input_mode_ != 2 && x >= footer_btn0_x_ && x < footer_btn0_x_ + footer_btn0_w_ &&
+            y >= footer_btn0_y_ && y < footer_btn0_y_ + footer_btn0_h_) {
+            selected_ = h + t;
+            return true;
+        }
+        if (x >= footer_btn1_x_ && x < footer_btn1_x_ + footer_btn1_w_ &&
+            y >= footer_btn1_y_ && y < footer_btn1_y_ + footer_btn1_h_) {
+            selected_ = h + t + (input_mode_ == 2 ? 0 : 1);
             return true;
         }
         return false;
     }
-    const int lx = x - entry_x_, ly = y - entry_y_;
-    if (lx < 0 || lx >= entry_w_ || ly < 0 || ly >= kEntries * entry_h_) return false;
-    selected_ = ly / entry_h_;
-    return true;
+    const int lx = x - entry_x_;
+    if (lx < 0 || lx >= entry_w_) return false;
+    for (int i = 0; i < kEntries; ++i) {
+        if (y >= main_row_y_[i] && y < main_row_y_[i] + entry_h_) {
+            selected_ = i;
+            return true;
+        }
+    }
+    return false;
 }
 
 void Menu::draw(int window_width, int window_height, const Values &values, Picture &out) {
     if (page_ == Page::keys) { draw_keys(window_width, window_height, values, out); return; }
+    if (page_ == Page::show_keys) { draw_show_keys(window_width, window_height, values, out); return; }
     if (page_ == Page::trophies) { draw_trophies(window_width, window_height, values, out); return; }
     const ThemePalette &th = palette(values.menu_theme);
     const int panel_w = std::clamp(window_width - 80, 380, 440);
@@ -941,6 +958,7 @@ void Menu::draw(int window_width, int window_height, const Values &values, Pictu
             hline(out, pad_x + 4, ry + 4, panel_w - pad_x * 2 - 8, th.divider);
             ry += gap_extra;
         }
+        main_row_y_[i] = out.y + ry;
         const bool sel = (i == selected_);
         if (sel) draw_active_pill(out, pad_x, ry + 1, panel_w - pad_x * 2, row_h - 2, 7.0f, th);
         const std::uint32_t fg = sel ? th.pill_text : th.text;
@@ -1073,16 +1091,20 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
         const bool sel_def = (selected_ == h_rows + t_rows);
         const bool sel_back = (selected_ == h_rows + t_rows + 1);
         const int bx = panel_w / 2 - 140;
+        footer_btn0_x_ = out.x + bx; footer_btn0_y_ = out.y + ry; footer_btn0_w_ = 160; footer_btn0_h_ = btn_h;
         if (sel_def) draw_active_pill(out, bx, ry, 160, btn_h, 7.0f, th);
         else { fill_rounded_rect(out, bx, ry, 160, btn_h, 7.0f, th.card_bg); stroke_rounded_rect(out, bx, ry, 160, btn_h, 7.0f, th.card_border, th.card_border, 1.0f); }
         draw_text_px(out, bx + (160 - text_width_px("Restore Defaults", 13, true)) / 2, ry + 7, "Restore Defaults", 13, sel_def ? th.pill_text : th.text, true);
 
         const int bx2 = bx + 174;
+        footer_btn1_x_ = out.x + bx2; footer_btn1_y_ = out.y + ry; footer_btn1_w_ = 100; footer_btn1_h_ = btn_h;
         if (sel_back) draw_active_pill(out, bx2, ry, 100, btn_h, 7.0f, th);
         else { fill_rounded_rect(out, bx2, ry, 100, btn_h, 7.0f, th.card_bg); stroke_rounded_rect(out, bx2, ry, 100, btn_h, 7.0f, th.card_border, th.card_border, 1.0f); }
         draw_text_px(out, bx2 + (100 - text_width_px("Back", 13, true)) / 2, ry + 7, "Back", 13, sel_back ? th.pill_text : th.text, true);
     } else {
+        footer_btn0_x_ = footer_btn0_y_ = footer_btn0_w_ = footer_btn0_h_ = 0;
         const int bx2 = panel_w / 2 - 50;
+        footer_btn1_x_ = out.x + bx2; footer_btn1_y_ = out.y + ry; footer_btn1_w_ = 100; footer_btn1_h_ = btn_h;
         draw_active_pill(out, bx2, ry, 100, btn_h, 7.0f, th);
         draw_text_px(out, bx2 + (100 - text_width_px("Back", 13, true)) / 2, ry + 7, "Back", 13, th.pill_text, true);
     }
@@ -1109,6 +1131,90 @@ void Menu::draw_keys(int window_width, int window_height, const Values &values, 
         else { fill_rounded_rect(out, px + pw - 68 - bw, by, bw, bh, 7.0f, th.card_bg); stroke_rounded_rect(out, px + pw - 68 - bw, by, bw, bh, 7.0f, th.card_border, th.card_border, 1.0f); }
         draw_text_px(out, px + pw - 68 - bw + (bw - text_width_px("Cancel", 13, true)) / 2, by + 7, "Cancel", 13, defaults_popup_choice_ == 1 ? th.pill_text : th.text, true);
     }
+}
+
+void Menu::draw_show_keys(int window_width, int window_height, const Values &values, Picture &out) {
+    const ThemePalette &th = palette(values.menu_theme);
+    const int panel_w = std::clamp(window_width - 60, 560, 680);
+    const int panel_h = 410;
+    const int total_h = panel_h + 44;
+    const int pad_x = 24;
+
+    out.width = panel_w;
+    out.height = total_h;
+    out.x = (window_width - panel_w) / 2;
+    out.y = std::max(8, (window_height - total_h) / 2);
+    out.rgba.assign(static_cast<std::size_t>(out.width) * out.height, 0u);
+
+    draw_glass_panel(out, 0, 0, panel_w, panel_h, 14.0f, th);
+    const std::string title = "SHOW KEYS";
+    draw_text_px(out, (panel_w - text_width_px(title, 20, true)) / 2, 14, title, 20, th.title, true);
+    const std::string sub = "CONTROLS REFERENCE";
+    draw_text_px(out, (panel_w - text_width_px(sub, 11, false)) / 2, 38, sub, 11, th.dim, false);
+    hline(out, pad_x, 56, panel_w - pad_x * 2, th.divider);
+
+    auto find_key = [&](const std::string &needle, const char *fallback) -> std::string {
+        for (const auto &r : values.key_rows) {
+            if (r.label.find(needle) != std::string::npos && !r.keys.empty()) {
+                return clip_text(r.keys, 120, 11, false);
+            }
+        }
+        return fallback;
+    };
+
+    const int col_gap = 28;
+    const int col_w = (panel_w - pad_x * 2 - col_gap) / 2;
+    const int lx = pad_x;
+    const int rx = pad_x + col_w + col_gap;
+
+    auto draw_bind_row = [&](int x, int y, const std::string &key, const std::string &label) {
+        const int kw = text_width_px(key, 11, false) + 12;
+        draw_keycap(out, x, y, key, 11, th);
+        draw_text_px(out, x + kw + 10, y + 2, label, 13, th.text, false);
+    };
+
+    // Left column: Movement
+    int ly = 72;
+    draw_text_px(out, lx, ly, "Movement", 13, th.title, true);
+    ly += 24;
+    draw_keycap(out, lx + 44, ly, find_key("Left stick Up", "W"), 11, th);
+    ly += 26;
+    draw_keycap(out, lx + 12, ly, find_key("Left stick Left", "A"), 11, th);
+    draw_keycap(out, lx + 44, ly, find_key("Left stick Down", "S"), 11, th);
+    draw_keycap(out, lx + 76, ly, find_key("Left stick Right", "D"), 11, th);
+    ly += 30;
+    draw_text_px(out, lx, ly, "Move Character / Left Stick", 12, th.dim, false);
+    ly += 28;
+
+    // Left column: Modifiers & Targets
+    draw_text_px(out, lx, ly, "Modifiers & Targets", 13, th.title, true);
+    ly += 24;
+    draw_bind_row(lx, ly, find_key("L1", "LShift"), "L1  Block / Guard"); ly += 26;
+    draw_bind_row(lx, ly, find_key("R1", "F"),      "R1  Use / Lock-On"); ly += 26;
+    draw_bind_row(lx, ly, find_key("L2", "Q"),      "L2  Spell / Left");  ly += 26;
+    draw_bind_row(lx, ly, find_key("R2", "R"),      "R2  Heavy / Right"); ly += 26;
+    draw_bind_row(lx, ly, find_key("Start", "Esc"), "Start  Pause");      ly += 26;
+    draw_bind_row(lx, ly, find_key("Select", "Tab"),"Select  Menu");
+
+    // Right column: Actions
+    int ry = 72;
+    draw_text_px(out, rx, ry, "Actions", 13, th.title, true);
+    ry += 24;
+    draw_bind_row(rx, ry, find_key("Cross", "Space"),     "Cross  Jump / Confirm"); ry += 26;
+    draw_bind_row(rx, ry, find_key("Square", "LMouse"),   "Square  Light Attack");  ry += 26;
+    draw_bind_row(rx, ry, find_key("Triangle", "RMouse"), "Triangle  Heavy / Back");ry += 26;
+    draw_bind_row(rx, ry, find_key("Circle", "E"),        "Circle  Grab / Interact");ry += 38;
+
+    // Right column: Fast Shortcuts
+    draw_text_px(out, rx, ry, "Fast Shortcuts", 13, th.title, true);
+    ry += 24;
+    draw_bind_row(rx, ry, "F1",  "Quick Menu");     ry += 26;
+    draw_bind_row(rx, ry, "F2",  "Picture Look");   ry += 26;
+    draw_bind_row(rx, ry, "F5",  "Quick Save");     ry += 26;
+    draw_bind_row(rx, ry, "F8",  "Quick Load");     ry += 26;
+    draw_bind_row(rx, ry, "F11", "Full Screen");
+
+    draw_footer_pill(out, panel_w / 2, panel_h + 10, "Esc", "Back to Menu", "", "", th);
 }
 
 void Menu::draw_trophies(int window_width, int window_height, const Values &values, Picture &out) {

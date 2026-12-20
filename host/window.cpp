@@ -1119,7 +1119,7 @@ void menu_paint(bool show_again = true) {
         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
         v.menu_theme = g_keys.menu_theme;
         v.menu_theme_name = keymap::menu_theme_name(g_keys.menu_theme);
-        if (g_menu.on_keys_page()) {
+        if (g_menu.on_keys_page() || g_menu.on_show_keys_page()) {
             v.input_mode = static_cast<int>(g_keys.input_mode);
             v.input_mode_name = keymap::input_mode_name(g_keys.input_mode);
             v.controller_label = controller_selector_label();

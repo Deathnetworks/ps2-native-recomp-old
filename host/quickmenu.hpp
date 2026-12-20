@@ -144,6 +144,7 @@ public:
     void set_tex_pack_usable(bool usable) { tex_pack_usable_ = usable; }  // left/right on the texture pack row switch it only when a pack is in use
     // --- the controls/keys page (Change keys): input mode, controller selector, 2-column table, 3s capture, defaults popup ---
     bool on_keys_page() const { return page_ == Page::keys; }
+    bool on_show_keys_page() const { return page_ == Page::show_keys; }
     bool on_trophies_page() const { return page_ == Page::trophies; }
     void set_key_rows(int count) { key_rows_ = count; }
     void set_trophy_rows(int count) { trophy_rows_ = count; }
@@ -169,7 +170,7 @@ private:
     bool tex_pack_usable_ = false;
     int selected_ = 0;
     bool quit_armed_ = false;  // Quit was chosen once; the next Enter ends the game, anything else takes it back
-    enum class Page { main, keys, trophies } page_ = Page::main;
+    enum class Page { main, keys, show_keys, trophies } page_ = Page::main;
     int main_selected_ = 0;    // the main page's highlight while a sub-page is shown
     int input_mode_ = 0;       // 0 KeyboardMouse, 1 Controller, 2 KmPassthrough
     int key_rows_ = 0, trophy_rows_ = 0, top_ = 0;  // sub-page: number of binding actions/trophies, first row shown
@@ -186,14 +187,18 @@ private:
     void fit();                // scrolls the sub-page so that the highlighted row is shown
     int count() const;         // lines that can be highlighted on the current page
     void draw_keys(int window_width, int window_height, const Values &values, Picture &out);
+    void draw_show_keys(int window_width, int window_height, const Values &values, Picture &out);
     void draw_trophies(int window_width, int window_height, const Values &values, Picture &out);
     int header_y_ = 0, rows_y_ = 0, footer_y_ = 0;
+    int footer_btn0_x_ = 0, footer_btn0_y_ = 0, footer_btn0_w_ = 0, footer_btn0_h_ = 0;
+    int footer_btn1_x_ = 0, footer_btn1_y_ = 0, footer_btn1_w_ = 0, footer_btn1_h_ = 0;
     int km_col_x_ = 0, km_col_w_ = 0, pad_col_x_ = 0, pad_col_w_ = 0;
     int cap_x_ = 0, cap_y_ = 0, cap_w_ = 0, cap_h_ = 0;
     int popup_yes_x_ = 0, popup_yes_y_ = 0, popup_yes_w_ = 0, popup_yes_h_ = 0;
     int popup_cancel_x_ = 0, popup_cancel_y_ = 0, popup_cancel_w_ = 0, popup_cancel_h_ = 0;
     // where the last drawing put the entries, for the mouse
     int entry_x_ = 0, entry_y_ = 0, entry_w_ = 0, entry_h_ = 0;
+    int main_row_y_[17] = {};
 };
 
 }  // namespace quickmenu
