@@ -1138,7 +1138,7 @@ void menu_paint(bool show_again = true) {
     } else if (!g_note_text.empty()) {
         quickmenu::Menu::draw_note(w, h, g_note_text, g_menu_picture);
     } else {
-        trophy_toast::draw(w, h, g_menu_picture);
+        trophy_toast::draw(w, h, g_menu_picture, g_keys.menu_theme);
     }
     const quickmenu::Picture &p = g_menu_picture;
 #ifdef PS2_GPU

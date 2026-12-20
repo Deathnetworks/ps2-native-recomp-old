@@ -77,6 +77,59 @@ struct Picture {
     int width = 0, height = 0, x = 0, y = 0;
 };
 
+// Every Quick Menu & Achievement Toast theme defines these 29 RGBA colours (0–255 per channel; alpha 0 = transparent, 255 = solid).
+// Tip: Copy theme 0 (Dark) in host/quickmenu.cpp and tweak the values by label using C++20 designated initializers.
+struct ThemePalette {
+    // --- Main Glass Panel (Quick Menu & Achievement Toast) ---
+    std::uint32_t panel_top;       // Top colour of the vertical glass gradient
+    std::uint32_t panel_bot;       // Bottom colour of the vertical glass gradient
+    std::uint32_t border;          // Outer border stroke around the panel, footer pill, and toast card
+    std::uint32_t sheen;           // Subtle bright highlight strip along the top glass edge
+    std::uint32_t divider;         // Thin horizontal separator lines between menu sections
+
+    // --- Typography ---
+    std::uint32_t title;           // Menu title, section headers, and toast trophy title
+    std::uint32_t text;            // Normal row labels and body text
+    std::uint32_t dim;             // Secondary values, muted hints, locked descriptions, and toast description
+
+    // --- Active Selection Pill (highlighted row) ---
+    std::uint32_t pill_bg_l;       // Left colour of the selected row's horizontal gradient
+    std::uint32_t pill_bg_r;       // Right colour of the selected row's horizontal gradient
+    std::uint32_t pill_border_l;   // Left edge accent border of the selected row pill
+    std::uint32_t pill_border_r;   // Right edge accent border of the selected row pill
+    std::uint32_t pill_text;       // Main label text inside the selected row pill
+    std::uint32_t pill_dim;        // Secondary/value text inside the selected row pill
+
+    // --- Inner Cards (Trophy detail pane & toast icon frame) ---
+    std::uint32_t card_bg;         // Background fill for inset cards, detail panes, and toast icon frames
+    std::uint32_t card_border;     // Border stroke around inset cards and toast icon frames
+
+    // --- Shortcut Keycap Badges (F1, Esc, etc.) ---
+    std::uint32_t keycap_bg;       // Background fill of keyboard shortcut badges
+    std::uint32_t keycap_border;   // Border stroke of keyboard shortcut badges
+    std::uint32_t keycap_text;     // Text inside keyboard shortcut badges
+
+    // --- Key-Capture Countdown Pill ("Press input...") ---
+    std::uint32_t capture_bg;      // Background fill while waiting for a key/button press
+    std::uint32_t capture_border;  // Glowing border stroke while waiting for input
+    std::uint32_t capture_text;    // Countdown label text while waiting for input
+
+    // --- Modal Popups & Backdrop Scrim ---
+    std::uint32_t scrim;           // Dark/tinted translucent veil behind confirmation popups
+    std::uint32_t popup_top;       // Top colour of a modal popup's vertical gradient
+    std::uint32_t popup_bot;       // Bottom colour of a modal popup's vertical gradient
+    std::uint32_t popup_border;    // Outer border stroke of modal popups
+
+    // --- Trophy Progress Bar ---
+    std::uint32_t prog_track;      // Unfilled track background of the progress bar
+    std::uint32_t prog_fill_l;     // Left colour of the filled progress bar gradient
+    std::uint32_t prog_fill_r;     // Right colour of the filled progress bar gradient
+};
+
+const ThemePalette &theme_palette(int theme);
+void draw_ui_text(Picture &pic, int x, int y, int px_size, bool bold, const std::string &text, std::uint32_t col, int max_w = 0);
+int measure_ui_text(int px_size, bool bold, const std::string &text);
+
 class Menu {
 public:
     bool is_open() const { return open_; }

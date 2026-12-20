@@ -52,6 +52,22 @@ All screenshots below are rendered pixel-exact from `quickmenu::Menu::draw()` at
 ### Xbox — Main Quick Menu
 ![Xbox Theme — Main Quick Menu](images/themes/06-theme-xbox-main.png)
 
+## Achievement Notification Toasts
+
+The active `menu_theme` also styles achievement unlock notification toasts automatically—using the same PlayStation Glass gradient (`panel_top` → `panel_bot`), outer `border`, top `sheen`, rounded icon frame (`card_bg` / `card_border`), typography (`title`, `dim`), and anti-aliased **Segoe UI** font as the Quick Menu.
+
+### Dark Theme — Gold Trophy Toast
+![Dark Theme — Gold Trophy Toast](images/themes/07-toast-dark-gold.png)
+
+### Light Theme — Silver Trophy Toast
+![Light Theme — Silver Trophy Toast](images/themes/08-toast-light-silver.png)
+
+### PS2 Heritage Theme — Platinum Trophy Toast
+![PS2 Heritage Theme — Platinum Trophy Toast](images/themes/09-toast-ps2-platinum.png)
+
+### Xbox Theme — Bronze Trophy Toast
+![Xbox Theme — Bronze Trophy Toast](images/themes/10-toast-xbox-bronze.png)
+
 ---
 
 ## Tutorial: Creating Your Own Theme
@@ -87,6 +103,20 @@ Every colour uses `rgba(R, G, B, A)` where each value is between `0` and `255`:
    Popups: scrim (background veil), popup_top → popup_bot, popup_border
    Key capture countdown: capture_bg, capture_border, capture_text
 ```
+
+### How Themes Apply to Achievement Notification Toasts
+
+```
+┌───────────────────────────────────────────────┐  ← panel_top (top) → panel_bot (bottom)
+│  sheen (top glass edge highlight)             │     border (outer stroke)
+│ █  ┌──────┐  TROPHY UNLOCKED          [CUP]   │  ← card_bg / card_border (icon frame)
+│ █  │ ICON │  Moonlight Warrior                │  ← title (bold Segoe UI)
+│ █  └──────┘  Defeat the guardian...           │  ← dim (regular Segoe UI)
+└───────────────────────────────────────────────┘
+  ↑ Left accent bar & cup badge come from the trophy grade (Bronze / Silver / Gold / Platinum)
+```
+
+> **Per-game overrides (`trophy_layout.json`):** If a game's `trophy_layout.json` explicitly specifies a grade `bg`, `border`, `title`, or `desc` colour, that override takes priority for that grade. Otherwise, the active `ThemePalette` from `keys.ini` is used automatically.
 
 ### `ThemePalette` Fields
 

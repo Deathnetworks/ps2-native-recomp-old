@@ -3,6 +3,7 @@
 
 #include "keymap.hpp"
 #include "quickmenu.hpp"
+#include "trophy_toast.hpp"
 #include "ps2/video.hpp"
 
 #include <cstdio>
@@ -221,6 +222,13 @@ void test_menu_themes_all_pages() {
             quickmenu::Menu::draw_note(960, 720, "Theme test note", pic);
             check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "draw_note renders visible pixels");
         }
+
+        // Achievement notification toast preview
+        {
+            quickmenu::Picture pic;
+            trophy_toast::draw_preview(960, 720, "Moonlight Warrior", "Defeat the guardian of the ancient temple.", "gold", t, pic);
+            check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "trophy toast renders visible pixels");
+        }
     }
 }
 
@@ -231,6 +239,20 @@ void write_raw_rgba(const std::string &path, const quickmenu::Picture &pic) {
     f.write(reinterpret_cast<const char *>(hdr), sizeof(hdr));
     f.write(reinterpret_cast<const char *>(pic.rgba.data()),
             static_cast<std::streamsize>(pic.rgba.size() * sizeof(std::uint32_t)));
+}
+
+void dump_toast_screenshots(const std::string &dir) {
+    const struct { const char *name; int theme; const char *grade; const char *title; const char *desc; } shots[] = {
+        {"07-toast-dark-gold.rgba",     0, "gold",     "Moonlight Warrior",  "Defeat the guardian of the ancient temple."},
+        {"08-toast-light-silver.rgba",  1, "silver",   "First Contact",      "Reach the lower city checkpoint."},
+        {"09-toast-ps2-platinum.rgba",  6, "platinum", "Legend of the Realm","Unlock every single trophy in the game."},
+        {"10-toast-xbox-bronze.rgba",   9, "bronze",   "First Steps",        "Complete the opening prologue."},
+    };
+    for (const auto &s : shots) {
+        quickmenu::Picture pic;
+        trophy_toast::draw_preview(960, 720, s.title, s.desc, s.grade, s.theme, pic);
+        write_raw_rgba(dir + "/" + s.name, pic);
+    }
 }
 
 void dump_theme_screenshots(const std::string &dir) {
@@ -304,6 +326,10 @@ void dump_theme_screenshots(const std::string &dir) {
 int main(int argc, char **argv) {
     if (argc == 3 && std::strcmp(argv[1], "--dump-themes") == 0) {
         dump_theme_screenshots(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && std::strcmp(argv[1], "--dump-toasts") == 0) {
+        dump_toast_screenshots(argv[2]);
         return 0;
     }
     test_keymap_deinterlace_and_bilinear();
