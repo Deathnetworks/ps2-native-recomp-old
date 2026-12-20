@@ -232,6 +232,115 @@ void test_menu_themes_all_pages() {
     }
 }
 
+void test_quickmenu_hit_testing_and_pages() {
+    const auto def = keymap::defaults();
+    quickmenu::Values v;
+    v.look = "Sharp + smooth edges";
+    v.scale_now = v.scale_next = 2;
+    v.sharp_now = v.sharp_next = 1;
+    v.deinterlace = 0;
+    v.bilinear = 1;
+    v.widescreen = true;
+    v.menu_theme = 0;
+    v.menu_theme_name = keymap::menu_theme_name(0);
+    v.trophies_available = true;
+    v.trophies_unlocked = 1;
+    v.trophies_total = 3;
+    v.trophy_rows = {
+        {1, "B", "First Steps", "Complete the prologue.", true, false},
+        {2, "S", "Hidden Vault", "Discover the secret room.", false, false},
+        {3, "P", "Legend", "Unlock every trophy.", false, false},
+    };
+    v.input_mode = 0;
+    v.input_mode_name = "Keyboard + Mouse";
+    for (int a = 0; a < keymap::kChangeableCount; ++a) {
+        v.key_rows.push_back({
+            keymap::action_label(a),
+            keymap::keys_text(def, a),
+            keymap::pad_bind_name(def.pad_inputs[a])
+        });
+    }
+
+    // 1. Main menu mouse hit-testing around the second divider (row 12 = Menu Theme, row 13 = Trophies)
+    {
+        quickmenu::Menu m;
+        m.open();
+        quickmenu::Picture pic;
+        m.draw(960, 720, v, pic);
+        const int center_x = pic.x + pic.width / 2;
+        const int header_h = 52;
+        const int row_h = 28;
+        const int gap_extra = 10;
+        // Lower half of row 12 (Menu Theme, after first gap at row 3, before second gap at row 13)
+        const int row12_y = pic.y + header_h + gap_extra + 12 * row_h + 22;
+        check(m.select_at(center_x, row12_y), "main menu hit-tests row 12 (Menu Theme)");
+        check(m.side(0) == quickmenu::Command::theme, "lower half of Menu Theme selects Command::theme");
+        // Row 13 (Trophies, after second gap)
+        const int row13_y = pic.y + header_h + gap_extra * 2 + 13 * row_h + 14;
+        check(m.select_at(center_x, row13_y), "main menu hit-tests row 13 (Trophies)");
+        check(m.choose() == quickmenu::Command::trophies, "row 13 selects Command::trophies");
+    }
+
+    // 2. Show Keys Glass page opens via choose() and renders visible pixels
+    {
+        quickmenu::Menu m;
+        m.open();
+        quickmenu::Picture pic;
+        m.draw(960, 720, v, pic);
+        const int center_x = pic.x + pic.width / 2;
+        const int row14_y = pic.y + 52 + 20 + 14 * 28 + 14;
+        check(m.select_at(center_x, row14_y), "main menu hit-tests row 14 (Show Keys)");
+        check(m.choose() == quickmenu::Command::none, "Show Keys opens internally without Win32 dialog");
+        check(m.on_show_keys_page(), "Show Keys page is active");
+        m.draw(960, 720, v, pic);
+        check(pic.width > 0 && pic.height > 0 && has_visible_pixel(pic), "Show Keys page renders visible pixels");
+        check(m.back() && !m.on_show_keys_page(), "Back from Show Keys returns to main menu");
+    }
+
+    // 3. Change Keys horizontal footer buttons (Restore Defaults vs Back)
+    {
+        quickmenu::Menu m;
+        m.open();
+        m.set_key_rows(static_cast<int>(v.key_rows.size()));
+        m.set_input_mode(0);
+        for (int i = 0; i < 20; ++i) {
+            if (m.choose() == quickmenu::Command::change_keys) break;
+            m.move(1);
+        }
+        check(m.on_keys_page(), "Change Keys page is active");
+        quickmenu::Picture pic;
+        m.draw(960, 720, v, pic);
+        // header_h(54) + 1*(30+4) + 10 + table_hdr(22) + 8*row_h(30) + 12 = 372; btn_h = 32
+        const int btn_y = pic.y + 372 + 16;
+        // Left button: Restore Defaults (bx = panel_w/2 - 140, w = 160)
+        const int def_x = pic.x + pic.width / 2 - 60;
+        // Right button: Back (bx2 = panel_w/2 + 34, w = 100)
+        const int back_x = pic.x + pic.width / 2 + 84;
+        check(m.select_at(def_x, btn_y), "Change Keys hit-tests Restore Defaults button");
+        check(m.select_at(back_x, btn_y), "Change Keys hit-tests Back button");
+        m.choose();
+        check(!m.on_keys_page(), "clicking Back on Change Keys returns to main menu");
+    }
+
+    // 4. Trophies choose() does not freeze navigation
+    {
+        quickmenu::Menu m;
+        m.open();
+        m.set_trophy_rows(3);
+        for (int i = 0; i < 20; ++i) {
+            if (m.choose() == quickmenu::Command::trophies) break;
+            m.move(1);
+        }
+        check(m.on_trophies_page(), "Trophies page is active");
+        check(m.choose() == quickmenu::Command::none, "choosing a trophy row does not error");
+        m.move(1);
+        m.move(1);
+        m.move(1); // advances to Back row (index 3)
+        m.choose();
+        check(!m.on_trophies_page(), "Trophies navigation stays responsive after choose() and Back returns to main");
+    }
+}
+
 void write_raw_rgba(const std::string &path, const quickmenu::Picture &pic) {
     std::ofstream f(path, std::ios::binary);
     if (!f) return;
@@ -337,6 +446,7 @@ int main(int argc, char **argv) {
     test_quickmenu_rows();
     test_menu_themes();
     test_menu_themes_all_pages();
+    test_quickmenu_hit_testing_and_pages();
     std::printf("video filter test: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }
