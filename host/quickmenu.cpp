@@ -766,6 +766,10 @@ int measure_ui_text(int px_size, bool bold, const std::string &text) {
     return text_width_px(text, px_size, bold);
 }
 
+void draw_trophy_cup(Picture &pic, int x, int y, int size, std::uint32_t color) {
+    draw_cup_badge(pic, x, y, size, color);
+}
+
 void Menu::open() {
     open_ = true;
     quit_armed_ = false;

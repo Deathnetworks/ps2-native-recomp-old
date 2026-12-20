@@ -1139,7 +1139,7 @@ void render_toast_card(int win_w, int win_h, const ps2::achievements::ToastEvent
                     }
                 }
             }
-            draw_builtin_cup(c, ix + 5, iy + 5, std::max(8, isz - 10), theme.symbol_color, toast.grade);
+            quickmenu::draw_trophy_cup(out, ix + 5, iy + 5, std::max(8, isz - 10), theme.symbol_color);
         }
         text_left += isz + pad;
     }
@@ -1158,7 +1158,7 @@ void render_toast_card(int win_w, int win_h, const ps2::achievements::ToastEvent
             sym_png = load_png_cached(theme.symbol_path);
         }
         if (sym_png) blit_scaled(out, *sym_png, sx, sy, ssz, ssz);
-        else draw_builtin_cup(c, sx, sy, ssz, theme.symbol_color, toast.grade);
+        else quickmenu::draw_trophy_cup(out, sx, sy, ssz, theme.symbol_color);
         if (lw > 0) {
             const int lx = text_right - col_w + (col_w - lw) / 2;
             quickmenu::draw_ui_text(out, lx, sy + ssz + 2, lbl_px, false, theme.label, theme.symbol_color);
