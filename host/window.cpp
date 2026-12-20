@@ -942,8 +942,10 @@ void menu_paint(bool show_again = true) {
         v.widescreen = ps2::widescreen_wanted();
         v.widescreen_built = ps2::g_options.widescreen_built;
         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
-        if (g_menu.on_keys_page()) {
-            for (int a = 0; a < keymap::kChangeableCount; ++a) v.key_rows.push_back({keymap::action_label(a), keymap::keys_text(g_keys, a)});
+        v.menu_theme = g_keys.menu_theme;
+        v.menu_theme_name = keymap::menu_theme_name(g_keys.menu_theme);
+        if (g_menu.on_keys_page() || g_menu.on_show_keys_page()) {
+            for (int a = 0; a < keymap::kChangeableCount; ++a) v.key_rows.push_back({keymap::action_label(a), keymap::keys_text(g_keys, a), ""});
             v.key_note = g_key_note;
         }
         v.trophies_available = ps2::achievements::has_module();
@@ -957,7 +959,7 @@ void menu_paint(bool show_again = true) {
     } else if (!g_note_text.empty()) {
         quickmenu::Menu::draw_note(w, h, g_note_text, g_menu_picture);
     } else {
-        trophy_toast::draw(w, h, g_menu_picture);
+        trophy_toast::draw(w, h, g_menu_picture, g_keys.menu_theme);
     }
     const quickmenu::Picture &p = g_menu_picture;
 #ifdef PS2_GPU
@@ -1183,6 +1185,19 @@ void menu_command(quickmenu::Command c, int step) {
         break;
     }
     case Command::fullscreen: toggle_fullscreen(); break;
+    case Command::theme: {
+        const int n = keymap::kMenuThemeCount;
+        g_keys.menu_theme = (g_keys.menu_theme + step + n) % n;
+        const int theme = g_keys.menu_theme;
+        set_notice(std::string("Menu theme: ") + keymap::menu_theme_name(theme));
+        rewrite_keys_file([theme](const std::string &t) { return keymap::with_menu_theme(t, theme); }, "menu theme");
+        break;
+    }
+    case Command::deinterlace:
+    case Command::bilinear:
+    case Command::input_mode:
+    case Command::controller_device:
+        break;
     case Command::change_keys: g_key_note.clear(); break;  // (the menu has switched to its keys page)
     case Command::trophies: break;  // (the menu has switched to its trophies page)
     case Command::key_edit: g_key_note.clear(); break;     // (the highlighted line waits for a key now)
@@ -1325,7 +1340,17 @@ bool menu_event(const SDL_Event &e) {
         if ((e.motion.xrel || e.motion.yrel) && menu_pointer_select()) menu_paint();  // only a pointer that moved (not one that the window moved under)
         return true;
     case SDL_MOUSEBUTTONDOWN:
-        if (e.button.button == SDL_BUTTON_LEFT && menu_pointer_select()) menu_command(g_menu.choose(), 1);
+        if (e.button.button == SDL_BUTTON_LEFT) {
+            int px = 0, py = 0;
+            menu_pointer_pixels(px, py);
+            const int pill = g_menu.footer_pill_hit(px, py);
+            if (pill == 2) { back("the footer Back/Close button"); return true; }
+            if (pill == 1) { menu_command(g_menu.choose(), 1); return true; }
+            if (menu_pointer_select()) {
+                const int delta = g_menu.click_delta(px, py);
+                menu_command(g_menu.choose(), delta);
+            }
+        }
         else if (e.button.button == SDL_BUTTON_RIGHT) back("the right mouse button");
         return true;
     case SDL_MOUSEBUTTONUP: return true;

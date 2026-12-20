@@ -13,11 +13,22 @@
 namespace quickmenu {
 
 enum class Command {
-    none, resume, save, load, look, scale, tex_pack, sharp_2d, overscan, widescreen, fullscreen, keys, quit,
-    change_keys,   // the main menu's entry that opens the keys page (the menu switches page by itself)
-    key_edit,      // keys page: the highlighted line waits for a key (capturing() is true from now on)
-    key_defaults,  // keys page: put back the default keys (asked once, like Quit)
-    trophies       // the main menu's entry that opens the read-only trophies page
+    none, resume, save, load, look, scale, tex_pack, sharp_2d, deinterlace, bilinear, overscan, widescreen, fullscreen, theme, keys, quit,
+    change_keys,        // the main menu's entry that opens the controls/keys page
+    input_mode,         // controls page: cycle InputMode (Keyboard + Mouse | Controller | K+M Passthrough)
+    controller_device,  // controls page: cycle active Port 1 controller
+    key_edit,           // controls page: the highlighted cell waits for input (capturing() is true)
+    key_defaults,       // controls page: confirmed restore defaults from modal popup
+    trophies            // the main menu's entry that opens the read-only trophies page
+};
+
+enum class CaptureColumn : std::uint8_t { None = 0, KeyboardMouse = 1, Controller = 2 };
+
+struct CaptureState {
+    CaptureColumn column = CaptureColumn::None;
+    int row = -1;                  // Action index (0..kChangeableCount-1)
+    std::uint32_t deadline_ms = 0; // now_ms + 3000
+    int last_shown_sec = 0;        // 3, 2, 1 (triggers redraw only on tick change)
 };
 
 // What the entries show; the window fills it in before each drawing.
@@ -31,12 +42,19 @@ struct Values {
     bool tex_pack_loaded = false;  // a PCSX2 texture pack was loaded when the game started (else the row says so and cannot switch)
     bool tex_pack_on = true;       // its replacements are drawn
     int overscan = 0;           // overscan crop preset (0 off, 1 3%, 2 5%, 3 7%, 4 10%)
+    int deinterlace = 0;        // 0 auto (weave), 1 off, 2 blend
+    int bilinear = 1;           // 0 off (nearest), 1 smooth (bilinear), 2 sharp (sharp bilinear)
     bool widescreen = false;    // 16:9 picture (and the game's widescreen patch words, when the run has them)
     bool widescreen_built = false;  // the 16:9 picture is built into the game (its patch): the row cannot switch it
     bool fullscreen = false;
-    // the keys page: one row per button (label and its keys, in the order of keys.ini) and a message line (what the last change did)
+    int menu_theme = 0;
+    std::string menu_theme_name;
+    // the controls/keys page: input mode, controller selector, 2-column binding rows, and status note
+    int input_mode = 0;            // 0 KeyboardMouse, 1 Controller, 2 KmPassthrough
+    std::string input_mode_name;   // "Keyboard + Mouse", "Controller", "K+M Passthrough"
+    std::string controller_label;  // "Xbox 360 Controller (1/2)" or "None detected"
     struct KeyRow {
-        std::string label, keys;
+        std::string label, keys, pad;
     };
     std::vector<KeyRow> key_rows;
     std::string key_note;
@@ -59,6 +77,60 @@ struct Picture {
     int width = 0, height = 0, x = 0, y = 0;
 };
 
+// Every Quick Menu & Achievement Toast theme defines these 29 RGBA colours (0–255 per channel; alpha 0 = transparent, 255 = solid).
+// Tip: Copy theme 0 (Dark) in host/quickmenu.cpp and tweak the values by label using C++20 designated initializers.
+struct ThemePalette {
+    // --- Main Glass Panel (Quick Menu & Achievement Toast) ---
+    std::uint32_t panel_top;       // Top colour of the vertical glass gradient
+    std::uint32_t panel_bot;       // Bottom colour of the vertical glass gradient
+    std::uint32_t border;          // Outer border stroke around the panel, footer pill, and toast card
+    std::uint32_t sheen;           // Subtle bright highlight strip along the top glass edge
+    std::uint32_t divider;         // Thin horizontal separator lines between menu sections
+
+    // --- Typography ---
+    std::uint32_t title;           // Menu title, section headers, and toast trophy title
+    std::uint32_t text;            // Normal row labels and body text
+    std::uint32_t dim;             // Secondary values, muted hints, locked descriptions, and toast description
+
+    // --- Active Selection Pill (highlighted row) ---
+    std::uint32_t pill_bg_l;       // Left colour of the selected row's horizontal gradient
+    std::uint32_t pill_bg_r;       // Right colour of the selected row's horizontal gradient
+    std::uint32_t pill_border_l;   // Left edge accent border of the selected row pill
+    std::uint32_t pill_border_r;   // Right edge accent border of the selected row pill
+    std::uint32_t pill_text;       // Main label text inside the selected row pill
+    std::uint32_t pill_dim;        // Secondary/value text inside the selected row pill
+
+    // --- Inner Cards (Trophy detail pane & toast icon frame) ---
+    std::uint32_t card_bg;         // Background fill for inset cards, detail panes, and toast icon frames
+    std::uint32_t card_border;     // Border stroke around inset cards and toast icon frames
+
+    // --- Shortcut Keycap Badges (F1, Esc, etc.) ---
+    std::uint32_t keycap_bg;       // Background fill of keyboard shortcut badges
+    std::uint32_t keycap_border;   // Border stroke of keyboard shortcut badges
+    std::uint32_t keycap_text;     // Text inside keyboard shortcut badges
+
+    // --- Key-Capture Countdown Pill ("Press input...") ---
+    std::uint32_t capture_bg;      // Background fill while waiting for a key/button press
+    std::uint32_t capture_border;  // Glowing border stroke while waiting for input
+    std::uint32_t capture_text;    // Countdown label text while waiting for input
+
+    // --- Modal Popups & Backdrop Scrim ---
+    std::uint32_t scrim;           // Dark/tinted translucent veil behind confirmation popups
+    std::uint32_t popup_top;       // Top colour of a modal popup's vertical gradient
+    std::uint32_t popup_bot;       // Bottom colour of a modal popup's vertical gradient
+    std::uint32_t popup_border;    // Outer border stroke of modal popups
+
+    // --- Trophy Progress Bar ---
+    std::uint32_t prog_track;      // Unfilled track background of the progress bar
+    std::uint32_t prog_fill_l;     // Left colour of the filled progress bar gradient
+    std::uint32_t prog_fill_r;     // Right colour of the filled progress bar gradient
+};
+
+const ThemePalette &theme_palette(int theme);
+void draw_ui_text(Picture &pic, int x, int y, int px_size, bool bold, const std::string &text, std::uint32_t col, int max_w = 0);
+int measure_ui_text(int px_size, bool bold, const std::string &text);
+void draw_trophy_cup(Picture &pic, int x, int y, int size, std::uint32_t color);
+
 class Menu {
 public:
     bool is_open() const { return open_; }
@@ -66,19 +138,31 @@ public:
     void close() { open_ = false; }
     void move(int delta);                      // up (-1) and down (+1), round at the ends
     Command choose();                          // Enter, Cross, a click: what the highlighted entry does (Quit asks once: the first time it only arms itself)
-    Command side() const;                      // left and right: the entries that go through values (look, resolution), else none
+    Command side(int delta = 1);               // left (-1) and right (+1): entries that cycle values or switch binding columns, else none
     bool quit_armed() const { return quit_armed_; }
     bool select_at(int x, int y);
+    int click_delta(int x, int y) const;       // -1 when clicking the '<' bracket of an option row, else +1
+    int footer_pill_hit(int x, int y) const;   // 1 = Select/Assign, 2 = Back/Close, 0 = miss
     void set_tex_pack_usable(bool usable) { tex_pack_usable_ = usable; }  // left/right on the texture pack row switch it only when a pack is in use
-    // --- the keys page (Change keys): the same panel, one line per button ---
+    // --- the controls/keys page (Change keys): input mode, controller selector, 2-column table, 3s capture, defaults popup ---
     bool on_keys_page() const { return page_ == Page::keys; }
+    bool on_show_keys_page() const { return page_ == Page::show_keys; }
     bool on_trophies_page() const { return page_ == Page::trophies; }
-    void set_key_rows(int count) { key_rows_ = count; }  // how many lines the page has (the window knows)
+    void set_key_rows(int count) { key_rows_ = count; }
     void set_trophy_rows(int count) { trophy_rows_ = count; }
-    bool capturing() const { return capturing_; }        // a line waits for the next key or mouse button
-    int key_row() const { return selected_; }            // the highlighted line (a button of the controller, in the order of keys.ini)
-    void stop_capture() { capturing_ = false; }
-    bool back();                                         // from the keys page to the main page; false when already there              // the mouse: highlight the entry under the pointer (window pixels); false when none is
+    void set_input_mode(int mode);             // 0 KeyboardMouse, 1 Controller, 2 KmPassthrough
+    bool capturing() const { return capture_.column != CaptureColumn::None; }
+    const CaptureState &capture_state() const { return capture_; }
+    CaptureColumn active_column() const { return active_col_; }
+    int key_row() const;                       // action index (0..key_rows_-1) when on a binding row, else -1
+    void start_capture(CaptureColumn col, int action_row, std::uint32_t now_ms);
+    void stop_capture();
+    bool tick_capture(std::uint32_t now_ms, bool &timed_out);
+    bool is_in_capture_cell(int x, int y) const;
+    bool defaults_popup_open() const { return defaults_popup_; }
+    void defaults_popup_cancel();
+    int defaults_popup_hit(int x, int y) const;  // 0 = Yes, 1 = Cancel, -1 = outside
+    bool back();                               // from the keys/trophies page to the main page (or closes popup); false when already on main
     void draw(int window_width, int window_height, const Values &values, Picture &out);
     // A small panel with one line of text at the top of the window (for a few seconds after the menu is closed: "Saved", "Loaded")
     static void draw_note(int window_width, int window_height, const std::string &text, Picture &out);
@@ -88,21 +172,39 @@ private:
     bool tex_pack_usable_ = false;
     int selected_ = 0;
     bool quit_armed_ = false;  // Quit was chosen once; the next Enter ends the game, anything else takes it back
-    enum class Page { main, keys, trophies } page_ = Page::main;
+    enum class Page { main, keys, show_keys, trophies } page_ = Page::main;
     int main_selected_ = 0;    // the main page's highlight while a sub-page is shown
-    int key_rows_ = 0, trophy_rows_ = 0, top_ = 0;  // sub-page: number of lines, first line shown
-    int keys_shown_ = 0;       // lines the last drawing showed
-    bool capturing_ = false;
-    bool defaults_armed_ = false;  // "Put back the default keys" was chosen once
+    int input_mode_ = 0;       // 0 KeyboardMouse, 1 Controller, 2 KmPassthrough
+    int key_rows_ = 0, trophy_rows_ = 0, top_ = 0;  // sub-page: number of binding actions/trophies, first row shown
+    int keys_shown_ = 0;       // binding/trophy rows the last drawing showed
+    CaptureColumn active_col_ = CaptureColumn::KeyboardMouse;
+    CaptureState capture_;
+    bool defaults_popup_ = false;
+    int defaults_popup_choice_ = 1;  // 0 = Yes, 1 = Cancel
     bool trophy_popup_open_ = false;
     int trophy_popup_index_ = -1;
-    void fit();                // scrolls the sub-page so that the highlighted line is shown
+    int header_rows() const { return input_mode_ == 1 ? 2 : 1; }
+    int table_rows() const { return input_mode_ == 2 ? 0 : key_rows_; }
+    int footer_rows() const { return input_mode_ == 2 ? 1 : 2; }
+    void fit();                // scrolls the sub-page so that the highlighted row is shown
     int count() const;         // lines that can be highlighted on the current page
     void draw_keys(int window_width, int window_height, const Values &values, Picture &out);
+    void draw_show_keys(int window_width, int window_height, const Values &values, Picture &out);
     void draw_trophies(int window_width, int window_height, const Values &values, Picture &out);
-    int rows_y_ = 0, footer_y_ = 0;
+    int header_y_ = 0, rows_y_ = 0, footer_y_ = 0;
+    int footer_btn0_x_ = 0, footer_btn0_y_ = 0, footer_btn0_w_ = 0, footer_btn0_h_ = 0;
+    int footer_btn1_x_ = 0, footer_btn1_y_ = 0, footer_btn1_w_ = 0, footer_btn1_h_ = 0;
+    int km_col_x_ = 0, km_col_w_ = 0, pad_col_x_ = 0, pad_col_w_ = 0;
+    int cap_x_ = 0, cap_y_ = 0, cap_w_ = 0, cap_h_ = 0;
+    int popup_yes_x_ = 0, popup_yes_y_ = 0, popup_yes_w_ = 0, popup_yes_h_ = 0;
+    int popup_cancel_x_ = 0, popup_cancel_y_ = 0, popup_cancel_w_ = 0, popup_cancel_h_ = 0;
     // where the last drawing put the entries, for the mouse
     int entry_x_ = 0, entry_y_ = 0, entry_w_ = 0, entry_h_ = 0;
+    int main_row_y_[17] = {};
+    int main_val_x_[17] = {}, main_val_w_[17] = {};
+    int header_val_x_[2] = {}, header_val_w_[2] = {};
+    int pill1_x_ = 0, pill1_y_ = 0, pill1_w_ = 0, pill1_h_ = 0;
+    int pill2_x_ = 0, pill2_y_ = 0, pill2_w_ = 0, pill2_h_ = 0;
 };
 
 }  // namespace quickmenu

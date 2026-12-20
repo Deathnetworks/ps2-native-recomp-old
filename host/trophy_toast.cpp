@@ -1004,14 +1004,14 @@ bool load_icon_rgba(std::uint32_t id, bool grayscale, std::uint32_t size, std::v
     return true;
 }
 
-void draw(int win_w, int win_h, quickmenu::Picture &out) {
-    g_needs_redraw = false;
-    if (!g_showing || win_w <= 0 || win_h <= 0) {
+void render_toast_card(int win_w, int win_h, const ps2::achievements::ToastEvent &toast, float alpha, int menu_theme, quickmenu::Picture &out) {
+    if (win_w <= 0 || win_h <= 0) {
         out = quickmenu::Picture{};
         return;
     }
 
     const Layout &l = g_layout;
+    const auto &pal = quickmenu::theme_palette(menu_theme);
     constexpr int kShadow = 4;
     constexpr float kRadius = 10.0f;
     const int card_w = std::min(l.width, win_w);
@@ -1025,7 +1025,6 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
     const int aw = l.accent_width;
     const int sc = l.scale;
 
-    const float alpha = current_alpha();
     const int slide_y = static_cast<int>(std::lround((1.0f - alpha) * 8.0f));
 
     // Position
@@ -1041,12 +1040,21 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
     x = std::clamp(x - ox, 0, std::max(0, win_w - w));
     y = std::clamp(y - oy + slide_y, 0, std::max(0, win_h - h));
 
-    const auto &theme = l.grades[static_cast<std::size_t>(g_current.grade)];
-    const std::uint32_t col_bg = theme.has_bg ? theme.bg : l.color_bg;
-    const std::uint32_t col_border = theme.has_border ? theme.border : l.color_border;
+    const auto &theme = l.grades[static_cast<std::size_t>(toast.grade)];
+    const std::uint32_t col_border = theme.has_border ? theme.border : pal.border;
     const std::uint32_t col_accent = theme.has_accent ? theme.accent : l.color_accent;
-    const std::uint32_t col_title = theme.has_title ? theme.title : l.color_title;
-    const std::uint32_t col_desc = theme.has_desc ? theme.desc : l.color_desc;
+    const std::uint32_t col_title  = theme.has_title  ? theme.title  : pal.title;
+    const std::uint32_t col_desc   = theme.has_desc   ? theme.desc   : pal.dim;
+
+    auto lerp_col = [](std::uint32_t a, std::uint32_t b, float t) -> std::uint32_t {
+        const auto ch = [t](std::uint32_t x, std::uint32_t y) {
+            return static_cast<int>(std::lround(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t));
+        };
+        return rgba(ch(a & 0xFFu, b & 0xFFu),
+                    ch((a >> 8) & 0xFFu, (b >> 8) & 0xFFu),
+                    ch((a >> 16) & 0xFFu, (b >> 16) & 0xFFu),
+                    ch((a >> 24) & 0xFFu, (b >> 24) & 0xFFu));
+    };
 
     out.width = w;
     out.height = h;
@@ -1054,15 +1062,20 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
     out.y = y;
     out.rgba.assign(static_cast<std::size_t>(w) * h, 0u);
 
-    // Glassmorphism card: soft drop shadow, vertical translucent gradient, rounded SDF border, accent bar, top highlight
-    const int br = static_cast<int>(col_bg & 0xFFu);
-    const int bg = static_cast<int>((col_bg >> 8) & 0xFFu);
-    const int bb = static_cast<int>((col_bg >> 16) & 0xFFu);
+    // PlayStation Glass card: soft drop shadow, vertical ThemePalette gradient, rounded SDF border, grade accent bar, top sheen
     for (int py = 0; py < h; ++py) {
         const float v = std::clamp(static_cast<float>(py - oy) / static_cast<float>(std::max(1, card_h - 1)), 0.0f, 1.0f);
-        const int grad_a = static_cast<int>(std::lround(0xBD + (0xCC - 0xBD) * v));
-        const float grad_shade = 1.08f - 0.16f * v;
-        const std::uint32_t row_bg = shade_color(rgba(br, bg, bb, grad_a), grad_shade, grad_a);
+        std::uint32_t row_bg = 0;
+        if (theme.has_bg) {
+            const int br = static_cast<int>(theme.bg & 0xFFu);
+            const int bg = static_cast<int>((theme.bg >> 8) & 0xFFu);
+            const int bb = static_cast<int>((theme.bg >> 16) & 0xFFu);
+            const int grad_a = static_cast<int>(std::lround(0xBD + (0xCC - 0xBD) * v));
+            const float grad_shade = 1.08f - 0.16f * v;
+            row_bg = shade_color(rgba(br, bg, bb, grad_a), grad_shade, grad_a);
+        } else {
+            row_bg = lerp_col(pal.panel_top, pal.panel_bot, v);
+        }
         for (int px = 0; px < w; ++px) {
             const float d = rounded_rect_sdf(static_cast<float>(px) + 0.5f, static_cast<float>(py) + 0.5f,
                                              static_cast<float>(ox), static_cast<float>(oy),
@@ -1083,13 +1096,13 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
             if (bw > 0 && d > -static_cast<float>(bw)) {
                 pixel = col_border;
             } else {
-                // Left accent bar inside rounded mask
+                // Left grade accent bar inside rounded mask
                 if (aw > 0 && px >= ox + bw && px < ox + bw + aw) {
                     pixel = col_accent;
                 }
-                // 1 px subtle white top inner highlight (0x26FFFFFF)
+                // 1 px subtle top inner glass sheen from ThemePalette
                 if (py == oy + bw && px >= ox + bw + aw) {
-                    blend_pixel(pixel, rgba(0xFF, 0xFF, 0xFF, 0x26));
+                    blend_pixel(pixel, pal.sheen);
                 }
             }
             const int pa = static_cast<int>(std::lround(static_cast<float>((pixel >> 24) & 0xFFu) * cov));
@@ -1102,20 +1115,31 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
     int text_left = ox + bw + aw + pad;
     int text_right = ox + card_w - bw - pad;
 
-    // Achievement icon
+    // Achievement icon inside a themed rounded card frame
     if (l.icon_enabled) {
         const int isz = std::min({l.icon_size, std::max(8, card_h - 2 * pad), std::max(8, card_w / 3)});
         const int ix = text_left;
         const int iy = oy + (card_h - isz) / 2;
         const CachedImage *icon = nullptr;
-        if (!g_current.icon_path.empty()) icon = load_png_cached(g_current.icon_path);
-        if (!icon) icon = load_png_cached(expand_icon_pattern(g_current.id));
+        if (!toast.icon_path.empty()) icon = load_png_cached(toast.icon_path);
+        if (!icon) icon = load_png_cached(expand_icon_pattern(toast.id));
         if (!icon) icon = load_png_cached(l.icon_default_path);
         if (icon) {
             blit_scaled(out, *icon, ix, iy, isz, isz);
         } else {
-            c.fill(ix, iy, isz, isz, rgba(32, 36, 48, 200));
-            draw_builtin_cup(c, ix + 4, iy + 4, std::max(8, isz - 8), theme.symbol_color, g_current.grade);
+            // Rounded icon frame using ThemePalette card_bg & card_border
+            for (int py = iy; py < iy + isz; ++py) {
+                for (int px = ix; px < ix + isz; ++px) {
+                    const float d = rounded_rect_sdf(static_cast<float>(px) + 0.5f, static_cast<float>(py) + 0.5f,
+                                                     static_cast<float>(ix), static_cast<float>(iy),
+                                                     static_cast<float>(isz), static_cast<float>(isz), 6.0f);
+                    if (d <= 0.0f) {
+                        const std::uint32_t fc = (d > -1.0f) ? pal.card_border : pal.card_bg;
+                        out.rgba[static_cast<std::size_t>(py) * w + px] = fc;
+                    }
+                }
+            }
+            quickmenu::draw_trophy_cup(out, ix + 5, iy + 5, std::max(8, isz - 10), theme.symbol_color);
         }
         text_left += isz + pad;
     }
@@ -1123,37 +1147,40 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
     // Grade symbol on right column
     const bool draw_sym = l.grade_sym_enabled && l.grade_sym_style != "none";
     if (draw_sym && l.grade_sym_pos == "right") {
-        const int ssz = std::min({l.grade_sym_size, std::max(8, card_h - 2 * pad - (l.grade_sym_label ? 10 : 0))});
-        const int col_w = std::max(ssz, l.grade_sym_label ? static_cast<int>(theme.label.size()) * 6 : ssz);
+        const int ssz = std::min({l.grade_sym_size, std::max(8, card_h - 2 * pad - (l.grade_sym_label ? 12 : 0))});
+        const int lbl_px = 10;
+        const int lw = (l.grade_sym_label && !theme.label.empty()) ? quickmenu::measure_ui_text(lbl_px, false, theme.label) : 0;
+        const int col_w = std::max(ssz, lw);
         const int sx = text_right - col_w + (col_w - ssz) / 2;
-        const int sy = oy + (card_h - ssz - (l.grade_sym_label && !theme.label.empty() ? 10 : 0)) / 2;
+        const int sy = oy + (card_h - ssz - (lw > 0 ? 12 : 0)) / 2;
         const CachedImage *sym_png = nullptr;
         if (l.grade_sym_style == "png" || l.grade_sym_style == "auto") {
             sym_png = load_png_cached(theme.symbol_path);
         }
         if (sym_png) blit_scaled(out, *sym_png, sx, sy, ssz, ssz);
-        else draw_builtin_cup(c, sx, sy, ssz, theme.symbol_color, g_current.grade);
-        if (l.grade_sym_label && !theme.label.empty()) {
-            const int lw = static_cast<int>(theme.label.size()) * 6;
+        else quickmenu::draw_trophy_cup(out, sx, sy, ssz, theme.symbol_color);
+        if (lw > 0) {
             const int lx = text_right - col_w + (col_w - lw) / 2;
-            c.text(lx, sy + ssz + 2, 1, theme.label, theme.symbol_color);
+            quickmenu::draw_ui_text(out, lx, sy + ssz + 2, lbl_px, false, theme.label, theme.symbol_color);
         }
         text_right -= col_w + pad;
     }
 
-    // Header ("TROPHY UNLOCKED"), title, and description
+    // Header ("TROPHY UNLOCKED"), title, and description using Quick Menu anti-aliased Segoe UI font
     const int avail_w = std::max(0, text_right - text_left);
-    const std::string header = truncate_px("TROPHY UNLOCKED", avail_w, 1);
-    const std::string title = truncate_px(sanitize_ascii(g_current.title), avail_w, sc);
-    const std::string desc = truncate_px(sanitize_ascii(g_current.desc), avail_w, sc);
-    const int hdr_h = 8;
-    const int line_h = 8 * sc;
-    const int gap = 3;
-    const int total_text_h = hdr_h + gap + line_h + (desc.empty() ? 0 : gap + line_h);
+    const int hdr_px = 10;
+    const int title_px = (sc >= 2) ? 16 : 14;
+    const int desc_px = (sc >= 2) ? 13 : 12;
+    const std::string title = sanitize_ascii(toast.title);
+    const std::string desc = sanitize_ascii(toast.desc);
+    const int gap = 2;
+    const int total_text_h = hdr_px + gap + title_px + (desc.empty() ? 0 : gap + desc_px);
     const int ty = oy + std::max(bw + 2, (card_h - total_text_h) / 2);
-    c.text(text_left, ty, 1, header, col_accent);
-    c.text(text_left, ty + hdr_h + gap, sc, title, col_title);
-    if (!desc.empty()) c.text(text_left, ty + hdr_h + gap + line_h + gap, sc, desc, col_desc);
+    quickmenu::draw_ui_text(out, text_left, ty, hdr_px, true, "TROPHY UNLOCKED", col_accent, avail_w);
+    quickmenu::draw_ui_text(out, text_left, ty + hdr_px + gap, title_px, true, title, col_title, avail_w);
+    if (!desc.empty()) {
+        quickmenu::draw_ui_text(out, text_left, ty + hdr_px + gap + title_px + gap, desc_px, false, desc, col_desc, avail_w);
+    }
 
     // Apply cubic ease-in-out fade envelope
     if (alpha < 0.999f) {
@@ -1163,6 +1190,28 @@ void draw(int win_w, int win_h, quickmenu::Picture &out) {
             px = (px & 0x00FFFFFFu) | (a << 24);
         }
     }
+}
+
+void draw(int win_w, int win_h, quickmenu::Picture &out, int menu_theme) {
+    g_needs_redraw = false;
+    if (!g_showing || win_w <= 0 || win_h <= 0) {
+        out = quickmenu::Picture{};
+        return;
+    }
+    render_toast_card(win_w, win_h, g_current, current_alpha(), menu_theme, out);
+}
+
+void draw_preview(int win_w, int win_h, const std::string &title, const std::string &desc, const std::string &grade, int menu_theme, quickmenu::Picture &out) {
+    ps2::achievements::ToastEvent t;
+    t.title = title;
+    t.desc = desc;
+    const std::string g = to_lower(grade);
+    using G = ps2::achievements::TrophyGrade;
+    if (g == "silver") t.grade = G::Silver;
+    else if (g == "gold") t.grade = G::Gold;
+    else if (g == "platinum") t.grade = G::Platinum;
+    else t.grade = G::Bronze;
+    render_toast_card(win_w, win_h, t, 1.0f, menu_theme, out);
 }
 
 }  // namespace trophy_toast
