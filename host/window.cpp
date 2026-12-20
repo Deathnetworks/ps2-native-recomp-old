@@ -539,6 +539,7 @@ void load_keys() {
     if (have) keymap::parse(text, config, problems);
     for (const std::string &p : problems) std::fprintf(stderr, "[keys] %s, %s\n", g_keys_path.c_str(), p.c_str());
     g_keys = config;
+    ps2::set_deinterlace_mode(config.deinterlace);
     if (!g_look_forced && config.look >= 0) g_look = config.look;
     g_keys.look = g_look;
     apply_video_options();
@@ -935,6 +936,7 @@ void menu_paint(bool show_again = true) {
         v.tex_pack_on = ps2::tex_pack_on();
         g_menu.set_tex_pack_usable(v.tex_pack_loaded);
         v.overscan = g_overscan;
+        v.deinterlace = g_keys.deinterlace;
         v.widescreen = ps2::widescreen_wanted();
         v.widescreen_built = ps2::g_options.widescreen_built;
         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
@@ -1145,6 +1147,13 @@ void menu_command(quickmenu::Command c, int step) {
         rewrite_keys_file([](const std::string &t) { return keymap::with_sharp_2d(t, g_sharp_next); }, "2D art filter");
         set_notice(std::string("Text and menus: ") + keymap::sharp_2d_word(g_sharp_next) + (g_sharp_next == g_sharp_now ? "" : ", used when the game starts the next time"));
         std::fprintf(stderr, "[menu] 2D art %s for the next start (this run: %s)\n", keymap::sharp_2d_word(g_sharp_next), keymap::sharp_2d_word(g_sharp_now));
+        break;
+    case Command::deinterlace:
+        g_keys.deinterlace = (g_keys.deinterlace + step + 3) % 3;
+        ps2::set_deinterlace_mode(g_keys.deinterlace);
+        rewrite_keys_file([](const std::string &t) { return keymap::with_deinterlace(t, g_keys.deinterlace); }, "deinterlace");
+        set_notice(std::string("Deinterlace: ") + keymap::deinterlace_word(g_keys.deinterlace));
+        std::fprintf(stderr, "[menu] deinterlace %s\n", keymap::deinterlace_word(g_keys.deinterlace));
         break;
     case Command::overscan: {
         static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};

@@ -170,6 +170,12 @@ std::string with_sharp_2d(const std::string &file_text, int sharp) { return with
 
 std::string with_widescreen(const std::string &file_text, bool on) { return with_line(file_text, "widescreen", std::string("widescreen = ") + (on ? "on" : "off")); }
 
+const char *deinterlace_word(int mode) {
+    static const char *const kNames[] = {"auto", "off", "blend"};
+    return kNames[mode < 0 ? 0 : (mode > 2 ? 2 : mode)];
+}
+std::string with_deinterlace(const std::string &file_text, int mode) { return with_line(file_text, "deinterlace", std::string("deinterlace = ") + deinterlace_word(mode)); }
+
 bool is_reserved(int input) {
     return input == SDL_SCANCODE_F1 || input == SDL_SCANCODE_F2 || input == SDL_SCANCODE_F5 || input == SDL_SCANCODE_F8 || input == SDL_SCANCODE_F9 || input == SDL_SCANCODE_F11;
 }
@@ -299,6 +305,14 @@ void parse(const std::string &text, Config &config, std::vector<std::string> &pr
             if (v == "on" || v == "1" || v == "169") config.widescreen = 1;
             else if (v == "off" || v == "0" || v == "43") config.widescreen = 0;
             else bad("widescreen is on or off, ignored");
+            continue;
+        }
+        if (name == "deinterlace") {
+            const std::string v = squash(value);
+            if (v == "auto" || v == "weave" || v == "0") config.deinterlace = 0;
+            else if (v == "off" || v == "none" || v == "1") config.deinterlace = 1;
+            else if (v == "blend" || v == "smooth" || v == "2") config.deinterlace = 2;
+            else bad("deinterlace is auto, off or blend, ignored");
             continue;
         }
         if (name == "pace") {

@@ -107,12 +107,12 @@ constexpr const char *kFont[95] = {
     "..... ..... .#... #.#.# ...#. ..... ..... .....",  // ~
 };
 
-constexpr int kEntries = 13;
-constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look,       Command::scale,
-                                         Command::tex_pack, Command::sharp_2d, Command::overscan, Command::widescreen, Command::fullscreen,
-                                         Command::keys,     Command::change_keys, Command::quit};
+constexpr int kEntries = 14;
+constexpr Command kCommands[kEntries] = {Command::resume,   Command::save,     Command::load,       Command::look,        Command::scale,
+                                         Command::tex_pack, Command::sharp_2d, Command::deinterlace, Command::overscan,   Command::widescreen,
+                                         Command::fullscreen, Command::keys,   Command::change_keys, Command::quit};
 // the program's key for the same thing, shown dim at the right end of the entry
-constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "F11", "", "", ""};
+constexpr const char *kKeys[kEntries] = {"F1", "F5", "F8", "F2", "", "", "", "", "", "", "F11", "", "", ""};
 constexpr int kVisibleRows = 11;  // lines of the keys page shown at once; the page scrolls
 constexpr int kKeysPageChars = 58;
 
@@ -159,6 +159,10 @@ std::string entry_text(int i, const Values &v, bool quit_armed) {
         const auto name = [](int n) { return kNames[n >= 0 && n <= 2 ? n : 1]; };
         if (v.sharp_locked) return std::string("Text and menus: ") + name(v.sharp_now) + " (set by PS2_SHARP_2D)";
         return std::string("Text and menus:  < ") + name(v.sharp_next) + " >" + (v.sharp_next != v.sharp_now ? "  at the next start" : "");
+    }
+    case Command::deinterlace: {
+        static const char *const kNames[] = {"auto", "off", "blend"};
+        return std::string("Deinterlace:  < ") + kNames[std::clamp(v.deinterlace, 0, 2)] + " >";
     }
     case Command::overscan: {
         static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};
@@ -251,7 +255,7 @@ Command Menu::choose() {
 Command Menu::side() const {
     if (page_ == Page::keys) return Command::none;
     const Command c = kCommands[selected_];
-    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::overscan || c == Command::widescreen ||
+    return c == Command::look || c == Command::scale || c == Command::sharp_2d || c == Command::deinterlace || c == Command::overscan || c == Command::widescreen ||
                    c == Command::fullscreen || (c == Command::tex_pack && tex_pack_usable_)
                ? c
                : Command::none;
