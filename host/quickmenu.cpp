@@ -39,27 +39,96 @@ constexpr std::uint32_t rgba(int r, int g, int b, int a) {
            (static_cast<std::uint32_t>(std::clamp(a, 0, 255)) << 24);
 }
 
+// Every Quick Menu theme defines these 29 RGBA colours (0–255 per channel; alpha 0 = transparent, 255 = solid).
+// Tip: Copy theme 0 (Dark) below and tweak the values by label using C++20 designated initializers.
 struct ThemePalette {
-    std::uint32_t panel_top, panel_bot, border, sheen, divider;
-    std::uint32_t title, text, dim;
-    std::uint32_t pill_bg_l, pill_bg_r, pill_border_l, pill_border_r, pill_text, pill_dim;
-    std::uint32_t card_bg, card_border;
-    std::uint32_t keycap_bg, keycap_border, keycap_text;
-    std::uint32_t capture_bg, capture_border, capture_text;
-    std::uint32_t scrim, popup_top, popup_bot, popup_border;
-    std::uint32_t prog_track, prog_fill_l, prog_fill_r;
+    // --- Main Glass Panel ---
+    std::uint32_t panel_top;       // Top colour of the main menu's vertical glass gradient
+    std::uint32_t panel_bot;       // Bottom colour of the main menu's vertical glass gradient
+    std::uint32_t border;          // Outer border stroke around the main panel and footer pill
+    std::uint32_t sheen;           // Subtle bright highlight strip along the top glass edge
+    std::uint32_t divider;         // Thin horizontal separator lines between menu sections
+
+    // --- Typography ---
+    std::uint32_t title;           // Menu title and section header text
+    std::uint32_t text;            // Normal row labels and body text
+    std::uint32_t dim;             // Secondary values, muted hints, and locked trophy descriptions
+
+    // --- Active Selection Pill (highlighted row) ---
+    std::uint32_t pill_bg_l;       // Left colour of the selected row's horizontal gradient
+    std::uint32_t pill_bg_r;       // Right colour of the selected row's horizontal gradient
+    std::uint32_t pill_border_l;   // Left edge accent border of the selected row pill
+    std::uint32_t pill_border_r;   // Right edge accent border of the selected row pill
+    std::uint32_t pill_text;       // Main label text inside the selected row pill
+    std::uint32_t pill_dim;        // Secondary/value text inside the selected row pill
+
+    // --- Inner Cards (e.g., Trophy detail pane) ---
+    std::uint32_t card_bg;         // Background fill for inset cards and detail panes
+    std::uint32_t card_border;     // Border stroke around inset cards
+
+    // --- Shortcut Keycap Badges (F1, Esc, etc.) ---
+    std::uint32_t keycap_bg;       // Background fill of keyboard shortcut badges
+    std::uint32_t keycap_border;   // Border stroke of keyboard shortcut badges
+    std::uint32_t keycap_text;     // Text inside keyboard shortcut badges
+
+    // --- Key-Capture Countdown Pill ("Press input...") ---
+    std::uint32_t capture_bg;      // Background fill while waiting for a key/button press
+    std::uint32_t capture_border;  // Glowing border stroke while waiting for input
+    std::uint32_t capture_text;    // Countdown label text while waiting for input
+
+    // --- Modal Popups & Backdrop Scrim ---
+    std::uint32_t scrim;           // Dark/tinted translucent veil behind confirmation popups
+    std::uint32_t popup_top;       // Top colour of a modal popup's vertical gradient
+    std::uint32_t popup_bot;       // Bottom colour of a modal popup's vertical gradient
+    std::uint32_t popup_border;    // Outer border stroke of modal popups
+
+    // --- Trophy Progress Bar ---
+    std::uint32_t prog_track;      // Unfilled track background of the progress bar
+    std::uint32_t prog_fill_l;     // Left colour of the filled progress bar gradient
+    std::uint32_t prog_fill_r;     // Right colour of the filled progress bar gradient
 };
 
 constexpr ThemePalette kThemes[11] = {
-    // 0: Dark (Theme A — PlayStation Glass)
-    {rgba(16, 22, 34, 234), rgba(10, 14, 23, 242), rgba(96, 118, 154, 155), rgba(210, 228, 255, 58), rgba(84, 102, 134, 95),
-     rgba(248, 250, 255, 255), rgba(226, 232, 244, 255), rgba(146, 160, 184, 255),
-     rgba(44, 96, 188, 185), rgba(32, 46, 72, 175), rgba(96, 164, 255, 235), rgba(246, 198, 104, 235), rgba(255, 255, 255, 255), rgba(206, 222, 248, 255),
-     rgba(22, 30, 44, 210), rgba(78, 96, 128, 140),
-     rgba(32, 40, 56, 230), rgba(96, 114, 146, 175), rgba(206, 218, 238, 255),
-     rgba(156, 72, 28, 210), rgba(244, 156, 68, 240), rgba(255, 234, 200, 255),
-     rgba(4, 6, 12, 182), rgba(20, 26, 40, 248), rgba(12, 16, 26, 252), rgba(112, 152, 224, 215),
-     rgba(28, 36, 52, 230), rgba(72, 148, 252, 255), rgba(248, 202, 98, 255)},
+    // 0: Dark (Theme A — PlayStation Glass, default reference template)
+    {
+        // Main Glass Panel
+        .panel_top      = rgba(16, 22, 34, 234),
+        .panel_bot      = rgba(10, 14, 23, 242),
+        .border         = rgba(96, 118, 154, 155),
+        .sheen          = rgba(210, 228, 255, 58),
+        .divider        = rgba(84, 102, 134, 95),
+        // Typography
+        .title          = rgba(248, 250, 255, 255),
+        .text           = rgba(226, 232, 244, 255),
+        .dim            = rgba(146, 160, 184, 255),
+        // Active Selection Pill
+        .pill_bg_l      = rgba(44, 96, 188, 185),
+        .pill_bg_r      = rgba(32, 46, 72, 175),
+        .pill_border_l  = rgba(96, 164, 255, 235),
+        .pill_border_r  = rgba(246, 198, 104, 235),
+        .pill_text      = rgba(255, 255, 255, 255),
+        .pill_dim       = rgba(206, 222, 248, 255),
+        // Inner Cards
+        .card_bg        = rgba(22, 30, 44, 210),
+        .card_border    = rgba(78, 96, 128, 140),
+        // Shortcut Keycap Badges
+        .keycap_bg      = rgba(32, 40, 56, 230),
+        .keycap_border  = rgba(96, 114, 146, 175),
+        .keycap_text    = rgba(206, 218, 238, 255),
+        // Key-Capture Countdown Pill
+        .capture_bg     = rgba(156, 72, 28, 210),
+        .capture_border = rgba(244, 156, 68, 240),
+        .capture_text   = rgba(255, 234, 200, 255),
+        // Modal Popups & Backdrop Scrim
+        .scrim          = rgba(4, 6, 12, 182),
+        .popup_top      = rgba(20, 26, 40, 248),
+        .popup_bot      = rgba(12, 16, 26, 252),
+        .popup_border   = rgba(112, 152, 224, 215),
+        // Trophy Progress Bar
+        .prog_track     = rgba(28, 36, 52, 230),
+        .prog_fill_l    = rgba(72, 148, 252, 255),
+        .prog_fill_r    = rgba(248, 202, 98, 255),
+    },
     // 1: Light
     {rgba(246, 248, 252, 242), rgba(228, 234, 244, 246), rgba(140, 156, 184, 195), rgba(255, 255, 255, 220), rgba(176, 188, 210, 165),
      rgba(18, 28, 48, 255), rgba(26, 36, 56, 255), rgba(90, 104, 128, 255),

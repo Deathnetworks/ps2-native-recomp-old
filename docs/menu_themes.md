@@ -56,7 +56,37 @@ All screenshots below are rendered pixel-exact from `quickmenu::Menu::draw()` at
 
 ## Tutorial: Creating Your Own Theme
 
-Themes are defined statically in C++ as entries in the `kThemes` array inside `host/quickmenu.cpp`. Every colour uses `rgba(r, g, b, a)` with channel values from `0` to `255` (`a = 0` is fully transparent, `a = 255` is opaque).
+Themes are defined statically in C++ as entries in the `kThemes` array inside `host/quickmenu.cpp`. Theme `0` (**Dark**) uses clearly labeled C++20 designated initializers so you can copy it directly as a template.
+
+### Quick Color Guide
+
+Every colour uses `rgba(R, G, B, A)` where each value is between `0` and `255`:
+- **R, G, B**: Red, Green, Blue (just like standard RGB color pickers).
+- **A (Alpha / Transparency)**: `0` is invisible, `255` is completely solid.
+  - Main glass panel (`panel_top`, `panel_bot`): **`230–246`** keeps the frosted glass look readable over any game.
+  - Subtle highlights (`sheen`, `divider`): **`55–120`** adds depth without distracting from text.
+  - Text (`title`, `text`, `dim`, `pill_text`, `keycap_text`): **`255`** (always solid for crisp legibility).
+  - Backdrop scrim (`scrim`): **`140–190`** dims the menu behind confirmation popups.
+
+### Visual Element Map
+
+```
+┌───────────────────────────────────────────────┐  ← panel_top (top) → panel_bot (bottom)
+│  sheen (top glass edge highlight)             │     border (outer stroke)
+│  TITLE                              [ F1 ]    │  ← title | keycap_bg/border/text
+├───────────────────────────────────────────────┤  ← divider
+│  Option label                         Value   │  ← text | dim
+│ ╭───────────────────────────────────────────╮ │
+│ │ Selected option                    Value  │ │  ← pill_bg_l → pill_bg_r, pill_border_l/r
+│ ╰───────────────────────────────────────────╯ │     pill_text | pill_dim
+│  ┌─────────────────────────────────────────┐  │
+│  │ Inner card (e.g., Trophy detail pane)   │  │  ← card_bg, card_border
+│  │ ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░  │  │  ← prog_fill_l → prog_fill_r / prog_track
+│  └─────────────────────────────────────────┘  │
+└───────────────────────────────────────────────┘
+   Popups: scrim (background veil), popup_top → popup_bot, popup_border
+   Key capture countdown: capture_bg, capture_border, capture_text
+```
 
 ### `ThemePalette` Fields
 
@@ -113,18 +143,49 @@ Add `"cyberpunk"` to the theme word table, `"Cyberpunk"` to the display name tab
 
 Change `constexpr ThemePalette kThemes[11]` to `constexpr ThemePalette kThemes[12]`, append your starter palette (below), and update the `std::clamp(theme, 0, 10)` call in `palette(int theme)` to `std::clamp(theme, 0, 11)`.
 
-Copy-paste starter palette (dark slate with neon magenta/cyan accents):
+Copy-paste starter palette (dark slate with neon magenta/cyan accents), using the exact same labeled order as `ThemePalette`:
 
 ```cpp
     // 11: Cyberpunk
-    {rgba(18, 12, 28, 236), rgba(10, 6, 18, 244), rgba(220, 64, 180, 165), rgba(110, 240, 255, 68), rgba(96, 48, 124, 110),
-     rgba(255, 246, 255, 255), rgba(232, 224, 246, 255), rgba(160, 144, 184, 255),
-     rgba(196, 36, 148, 190), rgba(24, 120, 168, 180), rgba(255, 96, 212, 240), rgba(72, 236, 255, 240), rgba(255, 255, 255, 255), rgba(232, 216, 248, 255),
-     rgba(24, 16, 38, 215), rgba(120, 64, 152, 150),
-     rgba(36, 22, 54, 232), rgba(132, 72, 172, 185), rgba(226, 212, 248, 255),
-     rgba(168, 72, 28, 215), rgba(252, 168, 68, 245), rgba(255, 240, 204, 255),
-     rgba(6, 2, 12, 186), rgba(24, 14, 38, 248), rgba(12, 8, 22, 252), rgba(220, 72, 184, 220),
-     rgba(32, 20, 48, 232), rgba(255, 72, 196, 255), rgba(68, 236, 255, 255)},
+    {
+        // Main Glass Panel
+        .panel_top      = rgba(18, 12, 28, 236),
+        .panel_bot      = rgba(10, 6, 18, 244),
+        .border         = rgba(220, 64, 180, 165),
+        .sheen          = rgba(110, 240, 255, 68),
+        .divider        = rgba(96, 48, 124, 110),
+        // Typography
+        .title          = rgba(255, 246, 255, 255),
+        .text           = rgba(232, 224, 246, 255),
+        .dim            = rgba(160, 144, 184, 255),
+        // Active Selection Pill (highlighted row)
+        .pill_bg_l      = rgba(196, 36, 148, 190),
+        .pill_bg_r      = rgba(24, 120, 168, 180),
+        .pill_border_l  = rgba(255, 96, 212, 240),
+        .pill_border_r  = rgba(72, 236, 255, 240),
+        .pill_text      = rgba(255, 255, 255, 255),
+        .pill_dim       = rgba(232, 216, 248, 255),
+        // Inner Cards (e.g., Trophy detail pane)
+        .card_bg        = rgba(24, 16, 38, 215),
+        .card_border    = rgba(120, 64, 152, 150),
+        // Shortcut Keycap Badges (F1, Esc, etc.)
+        .keycap_bg      = rgba(36, 22, 54, 232),
+        .keycap_border  = rgba(132, 72, 172, 185),
+        .keycap_text    = rgba(226, 212, 248, 255),
+        // Key-Capture Countdown Pill ("Press input...")
+        .capture_bg     = rgba(168, 72, 28, 215),
+        .capture_border = rgba(252, 168, 68, 245),
+        .capture_text   = rgba(255, 240, 204, 255),
+        // Modal Popups & Backdrop Scrim
+        .scrim          = rgba(6, 2, 12, 186),
+        .popup_top      = rgba(24, 14, 38, 248),
+        .popup_bot      = rgba(12, 8, 22, 252),
+        .popup_border   = rgba(220, 72, 184, 220),
+        // Trophy Progress Bar
+        .prog_track     = rgba(32, 20, 48, 232),
+        .prog_fill_l    = rgba(255, 72, 196, 255),
+        .prog_fill_r    = rgba(68, 236, 255, 255),
+    },
 ```
 
 #### 4. Update `tests/video_filter_test.cpp`
