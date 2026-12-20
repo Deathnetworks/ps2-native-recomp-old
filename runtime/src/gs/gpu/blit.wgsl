@@ -37,8 +37,18 @@ fn vs(@builtin(vertex_index) i: u32) -> VertexOut {
 fn sample(base: u32, uv: vec2<f32>) -> vec4<f32> {
     let size = vec2<f32>(f32(blit.width), f32(blit.height));
     let t = uv * size;
+    let bilin = (blit.options >> 12u) & 3u;
     var p: vec2<f32>;
-    if ((blit.options & 6u) != 0u) {
+    if (bilin == 1u) {
+        p = floor(t);
+    } else if (bilin == 2u) {
+        p = t - 0.5;
+    } else if (bilin == 3u) {
+        let scale = max(floor(vec2<f32>(f32(blit.out_width), f32(blit.out_height)) / size), vec2<f32>(1.0));
+        let d = fract(t) - 0.5;
+        let region = 0.5 - 0.5 / scale;
+        p = floor(t) + (d - clamp(d, -region, region)) * scale;
+    } else if ((blit.options & 6u) != 0u) {
         p = t - 0.5;
     } else {
         let scale = max(floor(vec2<f32>(f32(blit.out_width), f32(blit.out_height)) / size), vec2<f32>(1.0));

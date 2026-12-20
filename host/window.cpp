@@ -130,7 +130,9 @@ constexpr int kOverscanCount = 5;  // 0=off, 1=3%, 2=5%, 3=7%, 4=10%
 int g_overscan = 0;
 
 void apply_video_options() {
-    ps2::set_video_options(static_cast<std::uint32_t>(g_look) | (static_cast<std::uint32_t>(g_overscan) << 8));
+    ps2::set_video_options(static_cast<std::uint32_t>(g_look) |
+                           (static_cast<std::uint32_t>(g_overscan) << 8) |
+                           (static_cast<std::uint32_t>(g_keys.bilinear + 1) << 12));
 }
 
 // The title shows the speed; for a few seconds after F5, F8 or F9 a message is put in front of it.
@@ -937,6 +939,7 @@ void menu_paint(bool show_again = true) {
         g_menu.set_tex_pack_usable(v.tex_pack_loaded);
         v.overscan = g_overscan;
         v.deinterlace = g_keys.deinterlace;
+        v.bilinear = g_keys.bilinear;
         v.widescreen = ps2::widescreen_wanted();
         v.widescreen_built = ps2::g_options.widescreen_built;
         v.fullscreen = SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN;
@@ -1154,6 +1157,13 @@ void menu_command(quickmenu::Command c, int step) {
         rewrite_keys_file([](const std::string &t) { return keymap::with_deinterlace(t, g_keys.deinterlace); }, "deinterlace");
         set_notice(std::string("Deinterlace: ") + keymap::deinterlace_word(g_keys.deinterlace));
         std::fprintf(stderr, "[menu] deinterlace %s\n", keymap::deinterlace_word(g_keys.deinterlace));
+        break;
+    case Command::bilinear:
+        g_keys.bilinear = (g_keys.bilinear + step + 3) % 3;
+        apply_video_options();
+        rewrite_keys_file([](const std::string &t) { return keymap::with_bilinear(t, g_keys.bilinear); }, "bilinear filter");
+        set_notice(std::string("Bilinear filter: ") + keymap::bilinear_word(g_keys.bilinear));
+        std::fprintf(stderr, "[menu] bilinear %s\n", keymap::bilinear_word(g_keys.bilinear));
         break;
     case Command::overscan: {
         static const char *const kCrop[] = {"off", "3%", "5%", "7%", "10%"};
