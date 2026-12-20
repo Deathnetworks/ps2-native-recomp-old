@@ -242,6 +242,8 @@ prints. Checked on CachyOS with an NVIDIA graphics card.
 
 ## Playing
 
+- Live **Deinterlace** (`auto` / `off` / `blend`) and **Bilinear filter** (`off` / `smooth` / `sharp`) controls are available in the **`F1` Quick Menu** and persisted in `keys.ini`. See [`docs/deinterlacing_bilinear.md`](docs/deinterlacing_bilinear.md).
+
 - **F1** opens the quick menu (or hold Select, then Start on a controller): keys, quick save and load, full screen. Keys can be
   changed there or in `keys.ini`. Its **Texture pack** row (under Resolution) switches a loaded PCSX2 pack, and live
   `PS2_TEX_OVERRIDES` PNGs with it, on and off for the current run only; the next start follows `--tex-pack` / `PS2_TEX_PACK`.
